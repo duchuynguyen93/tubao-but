@@ -10,12 +10,15 @@ use gpui_kit::{
     Pixels, Point, ScrollEvent, ShapedLine, SharedString, Size, Styled as _, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
     fill, point, px, rgb, rgba, size,
 };
-use nghien_core::{DocLayout, PX_PER_PT};
+use nghien_core::{Caret, DocLayout, PX_PER_PT};
 
 use crate::editor::Editor;
 
 /// Space around and between pages, logical pixels.
 const GAP: f32 = 16.;
+
+const AGENT_COLOUR: u32 = 0x8b3fd9;
+const AGENT_SELECTION: u32 = 0x8b3fd938;
 
 /// Device pixels per point for page images.
 pub fn device_scale(scale_factor: f32) -> f32 {
@@ -62,6 +65,10 @@ impl Editor {
     /// The caret in content coordinates.
     fn caret_bounds(&mut self) -> Option<Bounds<Pixels>> {
         let caret = self.core.caret()?;
+        self.bounds_of(&caret)
+    }
+
+    fn bounds_of(&mut self, caret: &Caret) -> Option<Bounds<Pixels>> {
         let layout = self.core.layout();
         let (rects, _) = page_rects(&layout, self.view.size);
         let mut r = on_page(*rects.get(caret.page)?, caret.x, caret.top, caret.width, caret.height);
@@ -145,6 +152,25 @@ impl Editor {
         window.text_system().shape_line(SharedString::from(text.to_string()), height * 0.87, &[run], None)
     }
 
+    /// The agent's caret: a purple bar with its name over it.
+    fn paint_agent_caret(&self, mut caret: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        caret.size.width = caret.size.width.max(px(2.));
+        window.paint_quad(fill(caret, rgb(AGENT_COLOUR)));
+        let font = Font {
+            family: "Helvetica".into(),
+            features: FontFeatures::default(),
+            fallbacks: None,
+            weight: FontWeight::BOLD,
+            style: FontStyle::Normal,
+        };
+        let run = TextRun { len: 2, font, color: rgb(0xffffff).into(), background_color: None, underline: None, strikethrough: None };
+        let label = window.text_system().shape_line("AI".into(), px(9.), &[run], None);
+        let height = px(12.);
+        let tag = Bounds::new(point(caret.left(), caret.top() - height), size(label.width + px(6.), height));
+        window.paint_quad(fill(tag, rgb(AGENT_COLOUR)));
+        label.paint(tag.origin + point(px(3.), px(0.)), height, TextAlign::Left, None, window, cx).ok();
+    }
+
     fn paint_pages(&mut self, bounds: Bounds<Pixels>, focused: bool, window: &mut Window, cx: &mut App) {
         let layout = self.core.layout();
         let (rects, content) = page_rects(&layout, bounds.size);
@@ -161,11 +187,28 @@ impl Editor {
                 window.paint_image(r, r, Corners::default(), Arc::clone(image), 0, false).ok();
             }
         }
+        // The agent's caret and selection, while it is let in. The view never follows them.
+        let agent = self.agent_allowed();
+        if agent {
+            for (page, rect) in self.core.agent_selection_rects() {
+                if seen.contains(&page) {
+                    let r = on_page(rects[page], rect.x, rect.y, rect.w, rect.h);
+                    window.paint_quad(fill(at(r), rgba(AGENT_SELECTION)));
+                }
+            }
+        }
         for (page, rect) in self.core.selection_rects() {
             if seen.contains(&page) {
                 let r = on_page(rects[page], rect.x, rect.y, rect.w, rect.h);
                 window.paint_quad(fill(at(r), rgba(0x2f6fde4d)));
             }
+        }
+        if agent
+            && let Some(caret) = self.core.agent_caret()
+            && seen.contains(&caret.page)
+            && let Some(bounds) = self.bounds_of(&caret)
+        {
+            self.paint_agent_caret(at(bounds), window, cx);
         }
         if let Some(caret) = self.caret_bounds() {
             let mut caret = at(caret);

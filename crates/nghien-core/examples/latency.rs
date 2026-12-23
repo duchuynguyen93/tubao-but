@@ -11,6 +11,9 @@ use wordcraft_doc::StoryRef;
 const KEYS: usize = 200;
 /// 100% zoom on a Retina screen.
 const SCALE: f32 = PX_PER_PT * 2.0;
+/// Where the agent's caret is while the person types: nowhere (it never called), in another
+/// paragraph, or in the one being typed in (the most work to move along).
+const AGENT: [Option<&str>; 3] = [None, Some("đoạn khác"), Some("cùng đoạn")];
 const SAMPLE: &str = "Cộng hòa xã hội chủ nghĩa Việt Nam, độc lập tự do hạnh phúc. ";
 
 fn rss_mb() -> f64 {
@@ -36,7 +39,7 @@ fn main() {
     let agent_dir = std::env::temp_dir().join(format!("nghien-latency-{}", std::process::id()));
     println!("file {file}  (RSS before open {:.0} MB)", rss_mb());
 
-    for place in ["đầu", "giữa", "cuối"] {
+    for (place, agent) in ["đầu", "giữa", "cuối"].into_iter().flat_map(|p| AGENT.map(|a| (p, a))) {
         let t = Instant::now();
         let mut core = EditorCore::open(std::path::Path::new(&file), &agent_dir).unwrap_or_else(|e| panic!("{e}"));
         let open = t.elapsed().as_secs_f64() * 1000.0;
@@ -58,10 +61,20 @@ fn main() {
             .unwrap_or(&paths[index])
             .clone();
         let off = core.session().doc.para(StoryRef::Body, &path).map_or(0, |p| p.text.len());
-        let pos = Pos::new(StoryRef::Body, path, off);
+        let pos = Pos::new(StoryRef::Body, path.clone(), off);
+        if let Some(agent) = agent {
+            let theirs = if agent == "cùng đoạn" {
+                Pos::new(StoryRef::Body, path, 0)
+            } else {
+                let other = paths.iter().rev().find(|p| **p != pos.path).unwrap_or(&pos.path);
+                Pos::new(StoryRef::Body, other.clone(), 0)
+            };
+            core.session_mut().set_selection(Selection::caret(theirs));
+            core.agent_call("nghien.takeUserSelection", serde_json::json!({})).unwrap_or_else(|e| panic!("{e}"));
+        }
         core.session_mut().set_selection(Selection::caret(pos));
 
-        let (mut layouts, mut rasters, mut totals) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut edits, mut layouts, mut rasters, mut totals) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let mut page = 0;
         for ch in SAMPLE.chars().cycle().take(KEYS) {
             let start = Instant::now();
@@ -73,11 +86,17 @@ fn main() {
             let image = core.render_job(page, SCALE).run();
             let done = Instant::now();
             std::hint::black_box(&image);
+            edits.push((edited - start).as_secs_f64() * 1000.0);
             layouts.push((laid - edited).as_secs_f64() * 1000.0);
             rasters.push((done - laid).as_secs_f64() * 1000.0);
             totals.push((done - start).as_secs_f64() * 1000.0);
         }
-        println!("{place}: {pages} trang, gõ ở trang {}, mở {open:.0} ms, layout đầu {first_layout:.0} ms, {KEYS} phím (ms)", page + 1);
+        println!(
+            "{place}, con trỏ AI {}: {pages} trang, gõ ở trang {}, mở {open:.0} ms, layout đầu {first_layout:.0} ms, {KEYS} phím (ms)",
+            agent.unwrap_or("không có"),
+            page + 1
+        );
+        row("sửa", edits);
         row("layout", layouts);
         row("raster", rasters);
         row("tổng", totals);

@@ -111,6 +111,15 @@ mod mac {
             image.into_raw()
         }
 
+        /// The text of the document's last paragraph.
+        fn last_line(&mut self) -> String {
+            self.update(|e, _, _| {
+                let doc = &e.core.session().doc;
+                let path = doc.para_paths(Default::default()).pop().expect("paragraph");
+                doc.para(Default::default(), &path).map(|p| p.text.clone()).unwrap_or_default()
+            })
+        }
+
         fn text(&mut self) -> String {
             self.update(|e, _, _| {
                 let s = e.core.session();
@@ -287,28 +296,50 @@ mod mac {
         scene.cx.advance_clock(Duration::from_secs(1));
         let before = scene.shot("04-truoc-khi-ai-sua");
         let scroll = scene.update(|e, _, _| e.scroll_offset());
+        let mine = scene.text();
         agent.tool(scene, "select_text", json!({"text": "Gõ thử"}));
         agent.tool(scene, "type_text", json!({"text": "AI vừa sửa dòng này"}));
-        assert!(scene.text().starts_with("AI vừa sửa dòng này: tiếng Việt"), "{}", scene.text());
+        assert!(scene.last_line().starts_with("AI vừa sửa dòng này: tiếng Việt"), "{}", scene.last_line());
+        assert_eq!(scene.text(), mine, "the person's caret stayed where it was");
         scene.frame();
         assert_eq!(scene.update(|e, _, _| e.scroll_offset()), scroll, "the agent's edit moved the view");
         scene.keys("cmd-down");
         let after = scene.shot("05-sau-khi-ai-sua");
         assert_ne!(before, after, "the picture changed");
 
+        two_carets(scene, &mut agent);
+
         assert!(scene.update(|e, _, _| e.core.can_undo_agent_turn()));
         scene.update(|e, _, _| e.core.undo_agent_turn());
-        assert!(scene.text().starts_with("Gõ thử: tiếng Việt"), "{}", scene.text());
+        assert!(scene.last_line().starts_with("Gõ thử: tiếng Việt"), "{}", scene.last_line());
 
         scene.update(|e, _, cx| e.set_agent_allowed(false, cx));
+        assert!(scene.update(|e, _, _| e.core.agent_selection().is_none()), "the agent's caret goes with the switch");
         let refused = agent.request(scene, "tools/call", json!({"name": "get_text", "arguments": {}}));
         assert_eq!(refused["error"]["code"], -32000, "{refused}");
     }
 
+    /// The person's caret on one line, the agent's selection and then caret on another.
+    fn two_carets(scene: &mut Scene, agent: &mut Agent) {
+        scene.keys("cmd-up down down down end");
+        let selected = |scene: &mut Scene| scene.update(|e, w, cx| e.selected_text_range(false, w, cx).expect("selection").range);
+        let (line, at) = (scene.text(), selected(scene));
+        agent.tool(scene, "select_text", json!({"text": "phối hợp và giữ liên lạc"}));
+        let chosen = scene.shot("08-ai-dang-chon");
+        agent.tool(scene, "type_text", json!({"text": "cùng làm và báo nhau"}));
+        let typed = scene.shot("09-hai-con-tro");
+        assert_ne!(chosen, typed);
+        assert_eq!((scene.text(), selected(scene)), (line, at), "the person's caret stayed where it was");
+        assert!(scene.update(|e, _, _| e.core.agent_caret().is_some()));
+    }
+
     /// 123 pages: only the pages in and next to the view keep an image.
     fn long_document(scene: &mut Scene) {
+        scene.update(|e, _, cx| e.set_agent_allowed(true, cx));
+        assert!(scene.update(|e, _, _| e.agent_allowed()));
         scene.update(|e, w, cx| e.load(&fixture("04-dai-120-trang.docx"), w, cx));
         assert_eq!(scene.update(|e, _, _| e.core.layout().pages.len()), 123);
+        assert!(!scene.update(|e, _, _| e.agent_allowed()), "opening another document turns the switch off");
         scene.shot("06-dai-trang-dau");
         assert!(scene.update(|e, _, _| e.cached_pages()) <= 4);
         scene.keys("cmd-down");

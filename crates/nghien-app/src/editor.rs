@@ -20,11 +20,13 @@ use crate::keys;
 use crate::strings;
 
 /// Why the save prompt is up.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 enum After {
     Close,
     Quit,
     Open,
+    /// The file already picked, when the document changed while it was being picked.
+    Load(PathBuf),
 }
 
 pub struct Editor {
@@ -219,6 +221,7 @@ impl Editor {
             }
             After::Quit => cx.quit(),
             After::Open => self.choose_file(window, cx),
+            After::Load(path) => self.load(&path, window, cx),
         }
     }
 
@@ -242,11 +245,18 @@ impl Editor {
     }
 
     fn choose_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The person has agreed to leave the document as it is now; an agent may still change it.
+        let rev = self.core.session().rev();
         let chosen = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(paths))) = chosen.await else { return };
             let Some(path) = paths.into_iter().next() else { return };
-            this.update_in(cx, |this, window, cx| this.load(&path, window, cx)).ok();
+            this.update_in(cx, |this, window, cx| {
+                if this.core.session().rev() == rev || this.may_close(After::Load(path.clone()), window, cx) {
+                    this.load(&path, window, cx);
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -255,6 +265,8 @@ impl Editor {
     pub fn load(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
         match EditorCore::open(path, &nghien_mcp::agent_dir(&self.data_dir)) {
             Ok(core) => {
+                // The agent was let into the old document, not this one.
+                self.set_agent_allowed(false, cx);
                 self.core = core;
                 let epoch = self.core.epoch();
                 for image in self.cache.clear(epoch) {
@@ -296,6 +308,7 @@ impl Editor {
     pub fn set_agent_allowed(&mut self, allowed: bool, cx: &mut Context<Self>) {
         if !allowed {
             self.bridge = None;
+            self.core.clear_agent_selection();
             self.message = None;
         } else if self.bridge.is_none() {
             match Bridge::start(&self.data_dir, self.calls.clone()) {
