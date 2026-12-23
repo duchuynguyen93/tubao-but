@@ -23,7 +23,7 @@ jobs:
           - { os: windows-latest, name: windows }
           - { os: ubuntu-24.04, name: linux }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       # The vendored sources and test data are used byte for byte.
       - name: Keep line endings
@@ -42,6 +42,8 @@ jobs:
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          cache-on-failure: true
       # The window tests run this program.
       - run: cargo build --locked -p tubao-but-mcp
       - run: cargo test --locked -p tubao-but-core -p tubao-but-mcp -p tubao-but-app
