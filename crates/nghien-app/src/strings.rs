@@ -1,0 +1,44 @@
+//! Every text the window shows, in Vietnamese.
+
+pub const OPEN: &str = "Mở";
+pub const SAVE: &str = "Lưu";
+pub const UNDO: &str = "Hoàn tác";
+pub const REDO: &str = "Làm lại";
+pub const BOLD: &str = "B";
+pub const ITALIC: &str = "I";
+pub const UNDERLINE: &str = "U";
+pub const AGENT_SWITCH: &str = "Cho AI điều khiển";
+pub const STOP_AGENT: &str = "Dừng AI";
+pub const UNDO_AGENT: &str = "Hoàn tác lượt AI";
+pub const UNTITLED: &str = "Chưa đặt tên";
+pub const SUGGESTED_NAME: &str = "Văn bản.docx";
+
+pub const ASK_SAVE: &str = "Lưu các thay đổi trước khi đóng tài liệu?";
+pub const ASK_SAVE_DETAIL: &str = "Không lưu thì các thay đổi sẽ mất.";
+pub const CANCEL: &str = "Huỷ";
+pub const DISCARD: &str = "Không lưu";
+
+pub const MENU_QUIT: &str = "Thoát";
+pub const MENU_FILE: &str = "Tệp";
+pub const MENU_EDIT: &str = "Sửa";
+pub const MENU_CLOSE: &str = "Đóng cửa sổ";
+pub const MENU_SELECT_ALL: &str = "Chọn tất cả";
+pub const MENU_CUT: &str = "Cắt";
+pub const MENU_COPY: &str = "Sao chép";
+pub const MENU_PASTE: &str = "Dán";
+
+pub const AGENT_ON: &str = "AI đang được phép điều khiển";
+pub const AGENT_STOPPED: &str = "Đã dừng AI";
+
+pub fn status(page: usize, pages: usize, words: usize, latency_ms: Option<f64>) -> String {
+    let latency = latency_ms.map_or_else(|| "-".to_string(), |ms| format!("{ms:.0} ms"));
+    format!("Trang {page}/{pages}   ·   {words} từ   ·   Độ trễ gõ {latency}")
+}
+
+pub fn open_failed(why: &str) -> String {
+    format!("Không mở được: {why}")
+}
+
+pub fn save_failed(why: &str) -> String {
+    format!("Không lưu được: {why}")
+}

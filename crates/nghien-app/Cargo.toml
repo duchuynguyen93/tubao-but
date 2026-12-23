@@ -1,0 +1,37 @@
+[package]
+name = "nghien-app"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "GPUI shell"
+
+[lints]
+workspace = true
+
+[lib]
+name = "nghien_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nghien"
+path = "src/main.rs"
+
+[dependencies]
+nghien-core = { workspace = true }
+gpui-kit = { workspace = true }
+image = { workspace = true }
+smallvec = "1"
+serde_json = { workspace = true }
+log = { workspace = true }
+async-channel = { workspace = true }
+nghien-mcp = { workspace = true }
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+image = { workspace = true, features = ["png"] }
+tempfile = { workspace = true }
+
+[[test]]
+name = "visual"
+harness = false
