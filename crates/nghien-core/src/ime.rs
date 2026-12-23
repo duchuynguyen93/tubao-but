@@ -85,25 +85,26 @@ impl EditorCore {
     /// Put `text` in place of the selection. `correction` marks a rewrite of text just typed,
     /// which joins the typing's undo step.
     fn insert_at_selection(&mut self, text: &str, correction: bool) {
-        let session = &mut self.headless.session;
-        let join = correction && session.typing_open();
-        if text.is_empty() && session.sel.is_collapsed() {
-            return;
-        }
-        if join {
-            session.join_next_undo();
-        }
-        let (id, params) = if text.is_empty() {
-            ("text.backspace", json!({}))
-        } else {
-            ("text.insert", json!({"text": text, "paragraphs": text.contains(['\n', '\r'])}))
-        };
-        if let Err(e) = session.run_ime(id, &params) {
-            log::debug!("{id}: {e}");
-        }
-        if join {
-            session.continue_typing();
-        }
+        self.as_person(true, |session| {
+            let join = correction && session.typing_open();
+            if text.is_empty() && session.sel.is_collapsed() {
+                return;
+            }
+            if join {
+                session.join_next_undo();
+            }
+            let (id, params) = if text.is_empty() {
+                ("text.backspace", json!({}))
+            } else {
+                ("text.insert", json!({"text": text, "paragraphs": text.contains(['\n', '\r'])}))
+            };
+            if let Err(e) = session.run_ime(id, &params) {
+                log::debug!("{id}: {e}");
+            }
+            if join {
+                session.continue_typing();
+            }
+        });
     }
 
     /// Typed or committed text. `range` names text to replace instead of the selection (the input

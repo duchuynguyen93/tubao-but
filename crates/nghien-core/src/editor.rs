@@ -13,8 +13,9 @@ use wordcraft_layout::DocLayout;
 use wordcraft_layout::hit::Caret;
 use wordcraft_mcp::Headless;
 
-use crate::agent::AgentTurn;
+use crate::agent::{AgentTurn, Side};
 use crate::ime::Composition;
+use crate::track;
 
 /// Layout generations, unique in the process, so a page image of a closed document can never pass
 /// for one of the next.
@@ -30,6 +31,11 @@ pub struct EditorCore {
     words: Option<(u64, usize)>,
     pub(crate) marked: Option<Composition>,
     pub(crate) turn: Option<AgentTurn>,
+    /// The agent's own caret or selection, once it has made a call. The session's selection is
+    /// always the person's, except inside `agent_call`.
+    pub(crate) agent_sel: Option<Selection>,
+    /// What else the agent's commands keep for themselves (clipboard, waiting formatting).
+    pub(crate) agent_side: Side,
 }
 
 fn prepare(session: &mut Session) {
@@ -62,7 +68,7 @@ impl EditorCore {
         prepare(&mut session);
         let mut headless = Headless::default().with_automation_roots(Some(agent_roots(agent_dir)));
         headless.session = session;
-        Self { headless, layout: None, epoch: 0, words: None, marked: None, turn: None }
+        Self { headless, layout: None, epoch: 0, words: None, marked: None, turn: None, agent_sel: None, agent_side: Side::default() }
     }
 
     /// Open `path`.
@@ -99,9 +105,26 @@ impl EditorCore {
 
     /// Run one engine command as the person at the keyboard.
     pub fn run(&mut self, id: &str, params: Value) -> Result<Value, String> {
-        let result = self.headless.session.run(id, &params).map_err(|e| e.to_string());
+        // Undo and redo change the document wherever they like, not at the caret.
+        let at_caret = !matches!(id, "edit.undo" | "edit.undoTo" | "edit.redo");
+        let result = self.as_person(at_caret, |s| s.run(id, &params)).map_err(|e| e.to_string());
         self.headless.session.ui_requests.clear();
         result
+    }
+
+    /// The one way the person's changes reach the document: the agent's caret is moved along
+    /// with them. `at_caret` says the change is made at the person's selection.
+    pub(crate) fn as_person<R>(&mut self, at_caret: bool, f: impl FnOnce(&mut Session) -> R) -> R {
+        let session = &mut self.headless.session;
+        let Some(agent_sel) = &mut self.agent_sel else { return f(session) };
+        let (old, rev) = (session.doc.clone(), session.rev());
+        let hint = at_caret.then(|| session.sel.clone());
+        let out = f(session);
+        if session.rev() != rev {
+            *agent_sel = track::track_selection_near(&old, &session.doc, agent_sel, hint.as_ref());
+            self.agent_side.follow(&old, &session.doc, hint.as_ref());
+        }
+        out
     }
 
     /// Run a command for its effect; a refusal (nothing to delete, locked control) is only logged.
@@ -209,6 +232,30 @@ impl EditorCore {
         }
         let (a, b) = session.sel.ordered();
         layout.selection_rects(&session.doc, &a, &b, session.page_hint)
+    }
+
+    /// The agent's selection, once it has made a call.
+    pub fn agent_selection(&self) -> Option<&Selection> {
+        self.agent_sel.as_ref()
+    }
+
+    pub fn agent_caret(&mut self) -> Option<Caret> {
+        let layout = self.layout();
+        layout.caret_on(&self.agent_sel.as_ref()?.focus, self.session().page_hint)
+    }
+
+    /// Like [`EditorCore::selection_rects`], for the agent's selection.
+    pub fn agent_selection_rects(&mut self) -> Vec<(usize, Rect)> {
+        let layout = self.layout();
+        let Some(sel) = self.agent_sel.as_ref().filter(|s| !s.is_collapsed()) else { return Vec::new() };
+        let (a, b) = sel.ordered();
+        layout.selection_rects(&self.session().doc, &a, &b, self.session().page_hint)
+    }
+
+    /// Forget the agent's caret and clipboard (the switch is off).
+    pub fn clear_agent_selection(&mut self) {
+        self.agent_sel = None;
+        self.agent_side = Side::default();
     }
 
     pub fn word_count(&mut self) -> usize {

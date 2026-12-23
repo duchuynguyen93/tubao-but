@@ -90,8 +90,11 @@ fn brand() -> Brand {
             "{APP_NAME} là trình soạn văn bản; bạn đang sửa tài liệu người dùng đang mở, họ thấy thay đổi ngay. \
 Mọi thao tác là một lệnh: tìm bằng list_commands, chạy bằng execute hoặc batch. Thường dùng: get_text, inspect_document, \
 select_text {{text}} rồi type_text {{text}} để thay đoạn đó, execute format.bold, render_page để xem kết quả. \
-Lưu ý select_text đổi vùng chọn của người dùng. Tệp chỉ được đọc và ghi trong thư mục của agent_folders; \
-save_document cần path trong thư mục đó và tạo bản sao."
+Bạn có con trỏ và vùng chọn riêng, nằm yên giữa các lệnh: select_text và type_text không đụng vùng chọn của người dùng. \
+Khi người dùng nói \"đoạn tao đang chọn\" (hoặc \"chỗ con trỏ của tao\"), chạy execute nghien.takeUserSelection trước: \
+nó đưa con trỏ của bạn tới đó và trả về {{text, collapsed}}. Người dùng đang gõ dở một từ mà lệnh của bạn đụng tới đoạn đó \
+thì lệnh bị từ chối, thử lại sau. Tệp chỉ được đọc và ghi trong thư mục của agent_folders; save_document cần path \
+(tương đối là tính từ thư mục đó) và tạo bản sao."
         ),
     }
 }
