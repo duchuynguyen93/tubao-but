@@ -7,6 +7,7 @@ pub mod editor;
 mod ime;
 pub mod offsets;
 pub mod render;
+pub mod track;
 
 pub use editor::EditorCore;
 pub use nghien_mcp::{APP_NAME, data_dir, socket_path};
