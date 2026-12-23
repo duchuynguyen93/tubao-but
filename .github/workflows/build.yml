@@ -24,8 +24,6 @@ jobs:
           - { os: ubuntu-24.04, name: linux }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      TUBAO_BUT_HOME: ${{ runner.temp }}/but-home
     steps:
       # The vendored sources and test data are used byte for byte.
       - name: Keep line endings
@@ -58,9 +56,13 @@ jobs:
         if: runner.os == 'Windows'
         # Windows PowerShell 5.1: it has System.Drawing.
         shell: powershell
+        env:
+          TUBAO_BUT_HOME: ${{ runner.temp }}/but-home
         run: ./scripts/ci/window-shot.ps1 -Exe target/release/tubao-but.exe -File "$env:RUNNER_TEMP\cong-van.docx" -OutDir shots
       - name: Run the app (Linux)
         if: runner.os == 'Linux'
+        env:
+          TUBAO_BUT_HOME: ${{ runner.temp }}/but-home
         run: |
           xvfb-run -a -s "-screen 0 1280x900x24" \
             bash scripts/ci/window-shot.sh target/release/tubao-but "$RUNNER_TEMP/cong-van.docx" shots
