@@ -13,7 +13,10 @@ mod mac {
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
 
-    use gpui_kit::{AnyWindowHandle, Bounds, Context, Entity, EntityInputHandler as _, VisualTestAppContext, Window, point, px, size};
+    use gpui_kit::{
+        AnyWindowHandle, Bounds, Context, Entity, EntityInputHandler as _, Modifiers, MouseButton, MouseDownEvent, VisualTestAppContext, Window,
+        point, px, size,
+    };
     use nghien_app::{Config, Editor};
     use serde_json::{Value, json};
 
@@ -211,6 +214,8 @@ mod mac {
         assert_eq!(scene.text(), "Gõ thử: tiếng Việt! ok");
         scene.keys("right");
 
+        mouse(&mut scene);
+
         // Select to the start of the line and embolden.
         scene.keys("shift-home cmd-b");
         scene.shot("03-chon-va-dam");
@@ -227,6 +232,44 @@ mod mac {
         long_document(&mut scene);
     }
 
+    /// Click, double-click and drag on the last line, which is on page 2 with the view scrolled.
+    fn mouse(scene: &mut Scene) {
+        assert!(scene.update(|e, _, _| e.scroll_offset().y > px(0.)), "the view is scrolled");
+        // The point just right of where the caret stands, after `rights` presses from the line start.
+        let at = |scene: &mut Scene, rights: usize| {
+            scene.keys("home");
+            for _ in 0..rights {
+                scene.keys("right");
+            }
+            let b = scene.update(|e, w, cx| e.bounds_for_range(0..0, Bounds::default(), w, cx)).expect("caret");
+            point(b.origin.x + px(1.), b.origin.y + b.size.height / 2.)
+        };
+        let selected = |scene: &mut Scene| scene.update(|e, w, cx| e.selected_text_range(false, w, cx).expect("selection").range);
+        let (start, word, end) = (at(scene, 0), at(scene, 4), at(scene, 6));
+        scene.keys("end");
+
+        scene.cx.simulate_click(scene.window, word, Modifiers::default());
+        scene.frame();
+        assert_eq!(selected(scene), 4..4);
+
+        scene.cx.simulate_event(
+            scene.window,
+            MouseDownEvent { button: MouseButton::Left, position: word, modifiers: Modifiers::default(), click_count: 2, first_mouse: false },
+        );
+        scene.cx.simulate_mouse_up(scene.window, word, MouseButton::Left, Modifiers::default());
+        scene.frame();
+        let double = selected(scene);
+        assert!(double.start == 3 && (6..=7).contains(&double.end), "double-click selects the word: {double:?}");
+
+        scene.cx.simulate_mouse_down(scene.window, start, MouseButton::Left, Modifiers::default());
+        scene.frame();
+        scene.cx.simulate_mouse_move(scene.window, end, Some(MouseButton::Left), Modifiers::default());
+        scene.cx.simulate_mouse_up(scene.window, end, MouseButton::Left, Modifiers::default());
+        scene.frame();
+        assert_eq!(selected(scene), 0..6, "drag selects");
+        scene.keys("cmd-down");
+    }
+
     /// The agent edits the open document through the real relay, then is taken back and stopped.
     fn agent_scene(scene: &mut Scene, data: &Path) {
         scene.update(|e, _, cx| e.set_agent_allowed(true, cx));
@@ -240,10 +283,15 @@ mod mac {
         assert_eq!(init["result"]["serverInfo"]["name"], "nghien", "{init}");
 
         scene.keys("cmd-up");
+        // Let the switch finish sliding (the test clock only moves when told to).
+        scene.cx.advance_clock(Duration::from_secs(1));
         let before = scene.shot("04-truoc-khi-ai-sua");
+        let scroll = scene.update(|e, _, _| e.scroll_offset());
         agent.tool(scene, "select_text", json!({"text": "Gõ thử"}));
         agent.tool(scene, "type_text", json!({"text": "AI vừa sửa dòng này"}));
         assert!(scene.text().starts_with("AI vừa sửa dòng này: tiếng Việt"), "{}", scene.text());
+        scene.frame();
+        assert_eq!(scene.update(|e, _, _| e.scroll_offset()), scroll, "the agent's edit moved the view");
         scene.keys("cmd-down");
         let after = scene.shot("05-sau-khi-ai-sua");
         assert_ne!(before, after, "the picture changed");

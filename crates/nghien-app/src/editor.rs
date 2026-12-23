@@ -96,6 +96,11 @@ impl Editor {
 
     // ---- what tests look at ----
 
+    /// How far the pages are scrolled.
+    pub fn scroll_offset(&self) -> Point<Pixels> {
+        self.scroll
+    }
+
     pub fn agent_allowed(&self) -> bool {
         self.bridge.is_some()
     }
