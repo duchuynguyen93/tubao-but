@@ -2,7 +2,6 @@
 //!
 //! `cargo run --release -p tubao-but-core --example latency -- FILE`
 
-use std::process::Command;
 use std::time::Instant;
 
 use tubao_but_core::{EditorCore, PX_PER_PT, Pos, Selection};
@@ -16,9 +15,8 @@ const SCALE: f32 = PX_PER_PT * 2.0;
 const AGENT: [Option<&str>; 3] = [None, Some("đoạn khác"), Some("cùng đoạn")];
 const SAMPLE: &str = "Cộng hòa xã hội chủ nghĩa Việt Nam, độc lập tự do hạnh phúc. ";
 
-fn rss_mb() -> f64 {
-    let out = Command::new("ps").args(["-o", "rss=", "-p", &std::process::id().to_string()]).output();
-    out.ok().and_then(|o| String::from_utf8(o.stdout).ok()).and_then(|s| s.trim().parse::<f64>().ok()).map_or(0.0, |kb| kb / 1024.0)
+fn rss() -> String {
+    tubao_but_mcp::platform::rss_mb().map_or_else(|| "không đo".into(), |mb| format!("{mb:.0} MB"))
 }
 
 fn percentile(sorted: &[f64], p: f64) -> f64 {
@@ -37,7 +35,7 @@ fn main() {
         std::process::exit(2);
     };
     let agent_dir = std::env::temp_dir().join(format!("tubao-but-latency-{}", std::process::id()));
-    println!("file {file}  (RSS before open {:.0} MB)", rss_mb());
+    println!("file {file}  (RSS before open {})", rss());
 
     for (place, agent) in ["đầu", "giữa", "cuối"].into_iter().flat_map(|p| AGENT.map(|a| (p, a))) {
         let t = Instant::now();
@@ -100,7 +98,7 @@ fn main() {
         row("layout", layouts);
         row("raster", rasters);
         row("tổng", totals);
-        println!("  RSS {:.0} MB", rss_mb());
+        println!("  RSS {}", rss());
     }
     std::fs::remove_dir_all(&agent_dir).ok();
 }

@@ -169,7 +169,7 @@ impl Editor {
             cx.notify();
             return;
         }
-        let dir = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), |h| PathBuf::from(h).join("Documents"));
+        let dir = tubao_but_mcp::platform::documents_dir().unwrap_or_else(|| self.data_dir.clone());
         let chosen = cx.prompt_for_new_path(&dir, Some(strings::SUGGESTED_NAME));
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(path))) = chosen.await else { return };

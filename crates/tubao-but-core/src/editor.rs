@@ -50,8 +50,7 @@ fn prepare(session: &mut Session) {
 /// The folders agent commands are confined to. Fails closed: if they can't be set up, agents get
 /// no file access at all.
 fn agent_roots(agent_dir: &Path) -> Arc<AutomationRoots> {
-    use std::os::unix::fs::PermissionsExt as _;
-    let made = std::fs::create_dir_all(agent_dir).and_then(|()| std::fs::set_permissions(agent_dir, std::fs::Permissions::from_mode(0o700)));
+    let made = tubao_but_mcp::platform::private_dir(agent_dir);
     match made.map_err(|e| e.to_string()).and_then(|()| AutomationRoots::new(Some(agent_dir), Some(agent_dir))) {
         Ok(Some(roots)) => roots,
         other => {

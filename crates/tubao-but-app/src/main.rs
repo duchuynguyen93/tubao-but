@@ -5,9 +5,8 @@ use std::time::{Duration, Instant};
 
 use tubao_but_app::Config;
 
-fn rss_mb() -> u64 {
-    let out = std::process::Command::new("ps").args(["-o", "rss=", "-p", &std::process::id().to_string()]).output();
-    out.ok().and_then(|o| String::from_utf8(o.stdout).ok()).and_then(|s| s.trim().parse::<u64>().ok()).map_or(0, |kb| kb / 1024)
+fn rss() -> String {
+    tubao_but_mcp::platform::rss_mb().map_or_else(|| "không đo".into(), |mb| format!("{} MB", mb as u64))
 }
 
 fn main() {
@@ -22,7 +21,11 @@ fn main() {
             file = Some(PathBuf::from(arg));
         }
     }
-    let config = Config { file, data_dir: tubao_but_core::data_dir() };
+    let data_dir = tubao_but_core::data_dir().unwrap_or_else(|why| {
+        eprintln!("{why}");
+        std::process::exit(1);
+    });
+    let config = Config { file, data_dir };
 
     gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(move |cx| {
         tubao_but_app::init(cx);
@@ -54,7 +57,7 @@ fn main() {
             }
             cx.update(|cx| {
                 let (pages, cached) = editor.update(cx, |e, _| (e.core.layout().pages.len(), e.cached_pages()));
-                eprintln!("{pages} trang, giữ {cached} ảnh, RSS {} MB, đã hiện trang: {shown}", rss_mb());
+                eprintln!("{pages} trang, giữ {cached} ảnh, RSS {}, đã hiện trang: {shown}", rss());
                 cx.quit();
             });
         })

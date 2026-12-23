@@ -1,11 +1,11 @@
 //! End to end without a window: the relay, the socket, the MCP server and the editor.
 
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixStream;
 
 use serde_json::{Value, json};
 use tubao_but_core::EditorCore;
 use tubao_but_core::bridge::Bridge;
+use tubao_but_mcp::platform::{UnixListener, UnixStream};
 
 /// An MCP client talking to the relay on two threads, as a real one talks to `tubao-but-mcp`.
 struct Client {
@@ -36,6 +36,19 @@ impl Client {
     }
 }
 
+/// A window that was killed leaves its socket file; the next one takes over.
+#[test]
+fn a_socket_left_behind_is_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    let socket = tubao_but_core::socket_path(dir.path());
+    drop(UnixListener::bind(&socket).unwrap());
+    assert!(std::fs::symlink_metadata(&socket).is_ok() && UnixStream::connect(&socket).is_err());
+
+    let (tx, _rx) = async_channel::unbounded();
+    let _bridge = Bridge::start(dir.path(), tx).unwrap();
+    assert!(UnixStream::connect(&socket).is_ok());
+}
+
 #[test]
 fn an_agent_edits_the_open_document_until_stopped() {
     let dir = tempfile::tempdir().unwrap();
@@ -43,10 +56,14 @@ fn an_agent_edits_the_open_document_until_stopped() {
     let (tx, rx) = async_channel::unbounded();
     let bridge = Bridge::start(&data, tx.clone()).unwrap();
 
-    use std::os::unix::fs::PermissionsExt as _;
-    let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
-    assert_eq!(mode(&data), 0o700);
-    assert_eq!(mode(&tubao_but_core::socket_path(&data)), 0o600);
+    // Windows has no modes: the folder inherits who may use it.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&data), 0o700);
+        assert_eq!(mode(&tubao_but_core::socket_path(&data)), 0o600);
+    }
     assert!(Bridge::start(&data, tx).is_err(), "a second window can't take the socket");
 
     let mut client = Client::start(&data);
@@ -92,7 +109,7 @@ fn an_agent_edits_the_open_document_until_stopped() {
     stopped_rx.recv().unwrap();
     let refused = client.request("tools/call", json!({"name": "type_text", "arguments": {"text": "không"}}));
     assert_eq!(refused["error"]["code"], -32000, "{refused}");
-    assert!(!tubao_but_core::socket_path(&data).exists());
+    assert!(std::fs::symlink_metadata(tubao_but_core::socket_path(&data)).is_err(), "the socket file is gone");
 
     assert_eq!(owner.join().unwrap().trim_end(), "Xin chào Việt Nam");
 }

@@ -1,17 +1,20 @@
 //! Where the app keeps its socket, and the relay between an MCP client's stdio and that socket.
 //! Deliberately tiny: the MCP server itself runs inside the app, on the open document.
 
+pub mod platform;
+
 use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use crate::platform::UnixStream;
+
 /// Working name of the app; change it here.
 pub const APP_NAME: &str = "Bút";
 
-/// Folder name under Application Support (plain ASCII: it ends up in a socket path).
+/// Folder name under the system's data folder (plain ASCII: it ends up in a socket path).
 pub const DATA_DIR_NAME: &str = "TuBao/But";
 
 /// Environment variable that moves the app's data folder (tests).
@@ -20,13 +23,9 @@ pub const HOME_ENV: &str = "TUBAO_BUT_HOME";
 /// Longest the relay waits for the app to answer; the app itself gives up sooner.
 pub const REPLY_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// The app's data folder.
-pub fn data_dir() -> PathBuf {
-    if let Some(dir) = std::env::var_os(HOME_ENV) {
-        return PathBuf::from(dir);
-    }
-    let home = std::env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from);
-    home.join("Library/Application Support").join(DATA_DIR_NAME)
+/// The app's data folder, or why there is none.
+pub fn data_dir() -> Result<PathBuf, String> {
+    platform::data_dir_for(platform::OS, &|name| std::env::var_os(name))
 }
 
 /// The agent socket inside `data_dir`.
@@ -102,6 +101,26 @@ fn connect(socket: &Path, handshake: &[String]) -> std::io::Result<Link> {
     Ok(link)
 }
 
+fn refuse_requests(output: &mut impl Write, ids: Vec<Value>, why: &str) -> std::io::Result<()> {
+    for id in ids {
+        let error = json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": why}});
+        writeln!(output, "{error}")?;
+    }
+    Ok(())
+}
+
+/// Answer every request with `why` until `input` ends: there is no socket to relay to.
+pub fn refuse(input: impl BufRead, mut output: impl Write, why: &str) -> std::io::Result<()> {
+    for line in input.lines() {
+        let line = line?;
+        if !line.trim().is_empty() {
+            refuse_requests(&mut output, request_ids(&line), why)?;
+            output.flush()?;
+        }
+    }
+    Ok(())
+}
+
 /// Relay newline-delimited JSON-RPC between `input`/`output` and the app's socket until `input`
 /// ends. Every request gets exactly one line back, from the app or from here; a request is never
 /// sent twice (it may have run).
@@ -134,10 +153,7 @@ pub fn relay(input: impl BufRead, mut output: impl Write, socket: &Path) -> std:
             }
             Err(_) => {
                 link = None;
-                for id in ids {
-                    let error = json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32000, "message": unavailable_message()}});
-                    writeln!(output, "{error}")?;
-                }
+                refuse_requests(&mut output, ids, &unavailable_message())?;
             }
         }
         output.flush()?;

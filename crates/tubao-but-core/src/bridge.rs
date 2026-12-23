@@ -2,8 +2,6 @@
 //! every call sent to the thread that owns the document. It exists only while the switch is on.
 
 use std::io::{BufRead, BufReader, Read as _, Write as _};
-use std::os::unix::fs::PermissionsExt as _;
-use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
@@ -11,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
+use tubao_but_mcp::platform::{self, UnixListener, UnixStream};
 use wordcraft_mcp::{Backend, Brand, Server};
 
 use crate::APP_NAME;
@@ -111,17 +110,15 @@ impl Bridge {
     /// Start listening in `data_dir`; calls arrive on `calls`.
     pub fn start(data_dir: &Path, calls: async_channel::Sender<AgentRequest>) -> Result<Self, String> {
         let io = |e: std::io::Error| format!("{}: {e}", data_dir.display());
-        std::fs::create_dir_all(data_dir).map_err(io)?;
-        std::fs::set_permissions(data_dir, std::fs::Permissions::from_mode(0o700)).map_err(io)?;
+        platform::private_dir(data_dir).map_err(io)?;
         let socket = tubao_but_mcp::socket_path(data_dir);
         if UnixStream::connect(&socket).is_ok() {
             return Err(format!("Một cửa sổ {APP_NAME} khác đang cho AI điều khiển."));
         }
-        if socket.exists() {
-            std::fs::remove_file(&socket).map_err(io)?;
-        }
+        // Left by a window that didn't get to remove it.
+        platform::remove_socket(&socket).map_err(io)?;
         let listener = UnixListener::bind(&socket).map_err(io)?;
-        std::fs::set_permissions(&socket, std::fs::Permissions::from_mode(0o600)).map_err(io)?;
+        platform::private_file(&socket).map_err(io)?;
 
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
         let stopped = Arc::new(AtomicBool::new(false));
@@ -194,6 +191,6 @@ impl Drop for Bridge {
                 s.shutdown(std::net::Shutdown::Both).ok();
             }
         }
-        std::fs::remove_file(&self.socket).ok();
+        platform::remove_socket(&self.socket).ok();
     }
 }

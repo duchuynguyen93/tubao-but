@@ -12,5 +12,9 @@ workspace = true
 [dependencies]
 serde_json = { workspace = true }
 
+# Unix sockets with std's API.
+[target.'cfg(windows)'.dependencies]
+uds_windows = "1.2"
+
 [dev-dependencies]
 tempfile = { workspace = true }
