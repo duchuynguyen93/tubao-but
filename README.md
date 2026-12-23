@@ -1,6 +1,6 @@
 # Bút (bộ Tứ Bảo)
 
-Bản thử M0: soạn thảo Word trên macOS, giao diện GPUI, lõi là engine của WordCraft 0.21.0
+Bản thử M0: soạn thảo Word trên macOS, Windows và Linux, giao diện GPUI, lõi là engine của WordCraft 0.21.0
 (`vendor/wordcraft/`, xem `VENDORED.md`), gõ tiếng Việt, và cho AI agent sửa tài liệu đang mở qua MCP.
 
 ## Chạy
@@ -10,7 +10,35 @@ cargo build --release -p tubao-but-app -p tubao-but-mcp
 ./target/release/tubao-but fixtures/01-cong-van.docx
 ```
 
-Cần Rust 1.100 trở lên. Lưu (`Cmd+S`) ghi đè đúng file đang mở; khi thử nên mở bản sao.
+Cần Rust 1.100 trở lên. Lưu (`Cmd+S`, trên Windows/Linux là `Ctrl+S`) ghi đè đúng file đang mở; khi thử
+nên mở bản sao. Trong README này, `Cmd` đọc là `Ctrl` trên Windows/Linux; riêng làm lại ở đó là `Ctrl+Y`.
+
+### Windows và Linux
+
+Cùng lệnh build như trên (Windows: chương trình là `tubao-but.exe` và `tubao-but-mcp.exe`, cần MSVC Build
+Tools). Trên Ubuntu cài trước các gói trong `scripts/linux/apt-build.txt`:
+
+```sh
+sudo apt-get install $(cat scripts/linux/apt-build.txt)
+sudo apt-get install fonts-liberation fonts-crosextra-carlito   # cùng độ rộng chữ với Times New Roman, Arial, Calibri
+```
+
+Hai hệ này mới được build và chạy thử tự động (`.github/workflows/build.yml`), chưa thử bộ gõ (EVKey, UniKey,
+ibus-bamboo, fcitx5) trên máy thật.
+
+## Thư mục dữ liệu
+
+Chứa socket cho AI và thư mục `agent-files`:
+
+| Hệ | Thư mục |
+| --- | --- |
+| macOS | `~/Library/Application Support/TuBao/But` |
+| Windows | `%LOCALAPPDATA%\TuBao\But` |
+| Linux | `$XDG_DATA_HOME/TuBao/But` (nếu là đường dẫn tuyệt đối), không thì `~/.local/share/TuBao/But` |
+
+Biến `TUBAO_BUT_HOME` đổi chỗ thư mục này. Trên macOS và Linux app đặt quyền 0700 cho thư mục và 0600 cho
+socket. Trên Windows app không tự đặt ACL: thư mục thừa hưởng quyền của `%LOCALAPPDATA%`, tức là chỉ tài
+khoản đó, Administrators và SYSTEM. Nếu đổi sang thư mục khác bằng `TUBAO_BUT_HOME` thì quyền là của thư mục đó.
 
 ## Cho AI điều khiển
 
@@ -31,8 +59,8 @@ Mở app, bật công tắc, rồi mở phiên Claude Code (hoặc `/mcp` để 
 - Tắt công tắc hoặc mở tài liệu khác thì con trỏ AI mất; mở tài liệu khác cũng tắt luôn công tắc.
 - **Hoàn tác lượt AI** lấy lại mọi thay đổi của AI kể từ lần cuối bạn tự sửa; bạn sửa tiếp thì nút tắt.
 - **Dừng AI** đóng kết nối ngay, bật lại công tắc mới dùng được.
-- AI chỉ đọc và ghi file trong `~/Library/Application Support/TuBao/But/agent-files` (đường dẫn tương đối
-  khi lưu, xuất PDF/PNG là tính từ thư mục này). AI lưu thì chỉ tạo bản sao.
+- AI chỉ đọc và ghi file trong `agent-files` của thư mục dữ liệu (xem trên; đường dẫn tương đối khi lưu,
+  xuất PDF/PNG là tính từ thư mục này). AI lưu thì chỉ tạo bản sao.
 - AI không được mở, đóng, đổi tài liệu, in, chạy macro, hoàn tác thay bạn.
 
 ## Đo và kiểm
@@ -40,15 +68,15 @@ Mở app, bật công tắc, rồi mở phiên Claude Code (hoặc `/mcp` để 
 ```sh
 cargo test -p tubao-but-core -p tubao-but-mcp
 cargo build -p tubao-but-mcp          # test cửa sổ chạy chương trình này
-cargo test -p tubao-but-app           # mở cửa sổ ngoài màn hình
+cargo test -p tubao-but-app           # trên macOS mở cửa sổ ngoài màn hình
 TUBAO_BUT_SHOTS_DIR=$PWD/docs/shots cargo test -p tubao-but-app --test visual
 cargo run --release -p tubao-but-core --example latency -- fixtures/04-dai-120-trang.docx
 ```
 
 ## Giới hạn của bản thử
 
-- Chữ đang ghép (bộ gõ macOS) được vẽ đè lên trang, chưa đẩy chữ phía sau, và dùng font Times New Roman
-  cho mọi đoạn.
+- Chữ đang ghép được vẽ đè lên trang, chưa đẩy chữ phía sau, và dùng font Times New Roman (không có thì
+  Liberation Serif, Tinos, Noto Serif, DejaVu Serif) cho mọi đoạn.
 - Con trỏ được dời bằng cách so tài liệu trước và sau khi sửa. Khi một lệnh sửa nhiều chỗ cách xa nhau
   trong lúc thêm bớt đoạn (ví dụ thay tất cả), con trỏ nằm giữa các chỗ đó có thể dạt về đầu vùng sửa.
 - `Cmd+Z` hoàn tác cả thay đổi của AI và đưa con trỏ tới chỗ được hoàn tác.
@@ -56,5 +84,6 @@ cargo run --release -p tubao-but-core --example latency -- fixtures/04-dai-120-t
 - Chỉ sửa được thân văn bản (chưa bấm vào đầu trang, chân trang, khung chữ). Chưa có thao tác chuột cho
   bảng và ảnh, chưa có thanh cuộn kéo được, chưa có thu phóng.
 - Kiểm tra chính tả và AutoCorrect tắt (engine chỉ có cho tiếng Anh).
-- Thoát từ Dock hoặc khi tắt máy không hỏi lưu; `Cmd+Q`, `Cmd+W` và nút đóng thì có.
-- Chưa đóng gói `.app`, chưa hỗ trợ Windows, TCVN3, NĐ30.
+- Thoát từ Dock (macOS) hoặc khi tắt máy không hỏi lưu; `Cmd+Q`, `Cmd+W` và nút đóng thì có.
+- Chưa đóng gói (`.app`, bộ cài Windows, gói Linux), chưa hỗ trợ TCVN3, NĐ30.
+- Windows và Linux chưa có thanh menu; dùng nút trên thanh công cụ và phím tắt.

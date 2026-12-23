@@ -1,0 +1,89 @@
+# Windows and Linux only: macOS minutes cost the most on a private repository and the Mac is
+# checked on the developer's own machine.
+name: build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows }
+          - { os: ubuntu-24.04, name: linux }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      TUBAO_BUT_HOME: ${{ runner.temp }}/but-home
+    steps:
+      # The vendored sources and test data are used byte for byte.
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends $(cat scripts/linux/apt-build.txt) \
+            xvfb xauth imagemagick mesa-vulkan-drivers fonts-liberation fonts-crosextra-carlito
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # The window tests run this program.
+      - run: cargo build --locked -p tubao-but-mcp
+      - run: cargo test --locked -p tubao-but-core -p tubao-but-mcp -p tubao-but-app
+      - run: cargo clippy --locked -p tubao-but-core -p tubao-but-mcp -p tubao-but-app --all-targets -- -D warnings
+      - run: cargo build --release --locked -p tubao-but-app -p tubao-but-mcp
+
+      - name: Prepare a copy of a document
+        shell: bash
+        run: |
+          mkdir -p shots
+          cp fixtures/01-cong-van.docx "$RUNNER_TEMP/cong-van.docx"
+      - name: Run the app (Windows)
+        if: runner.os == 'Windows'
+        # Windows PowerShell 5.1: it has System.Drawing.
+        shell: powershell
+        run: ./scripts/ci/window-shot.ps1 -Exe target/release/tubao-but.exe -File "$env:RUNNER_TEMP\cong-van.docx" -OutDir shots
+      - name: Run the app (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          xvfb-run -a -s "-screen 0 1280x900x24" \
+            bash scripts/ci/window-shot.sh target/release/tubao-but "$RUNNER_TEMP/cong-van.docx" shots
+      - name: The pages were shown
+        shell: bash
+        run: |
+          cat shots/app.log
+          grep -F "đã hiện trang: true" shots/app.log
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: window-${{ matrix.name }}
+          path: shots/
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tubao-but-${{ matrix.name }}
+          path: |
+            target/release/tubao-but
+            target/release/tubao-but-mcp
+            target/release/tubao-but.exe
+            target/release/tubao-but-mcp.exe
+          if-no-files-found: error
+          retention-days: 14
