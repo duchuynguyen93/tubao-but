@@ -2,13 +2,13 @@
 //! handler.
 
 use std::ops::Range;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use gpui_kit::{
-    App, AppContext as _, Bounds, ContentMask, Context, Corners, DispatchPhase, ElementInputHandler, Entity, EntityInputHandler, Font, FontFeatures,
-    FontStyle, FontWeight, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
-    Pixels, Point, ScrollEvent, ShapedLine, SharedString, Size, Styled as _, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
-    fill, point, px, rgb, rgba, size,
+    App, AppContext as _, Bounds, ContentMask, Context, Corners, DispatchPhase, ElementInputHandler, Entity, EntityInputHandler, Font, FontFallbacks,
+    FontFeatures, FontStyle, FontWeight, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    ParentElement as _, Pixels, Point, ScrollEvent, ShapedLine, SharedString, Size, Styled as _, TextAlign, TextRun, UTF16Selection, UnderlineStyle,
+    Window, canvas, div, fill, point, px, rgb, rgba, size,
 };
 use tubao_but_core::{Caret, DocLayout, PX_PER_PT};
 
@@ -20,6 +20,19 @@ const GAP: f32 = 16.;
 
 const AGENT_COLOUR: u32 = 0x8b3fd9;
 const AGENT_SELECTION: u32 = 0x8b3fd938;
+
+/// Times New Roman, then fonts to stand in for it (the first two have the same widths).
+const SERIFS: [&str; 5] = ["Times New Roman", "Liberation Serif", "Tinos", "Noto Serif", "DejaVu Serif"];
+
+/// The first of [`SERIFS`] that is installed. Asked for a family that isn't, gpui draws in its
+/// interface font and never tries the font's `fallbacks`, so the choice is made here.
+fn serif_family(window: &Window) -> &'static str {
+    static FAMILY: OnceLock<&str> = OnceLock::new();
+    FAMILY.get_or_init(|| {
+        let installed = window.text_system().all_font_names();
+        SERIFS.into_iter().find(|f| installed.iter().any(|name| name == f)).unwrap_or(SERIFS[0])
+    })
+}
 
 /// Device pixels per point for page images.
 pub fn device_scale(scale_factor: f32) -> f32 {
@@ -136,9 +149,9 @@ impl Editor {
     /// The composition, shaped in a font close to the text around it.
     fn marked_line(&self, text: &str, height: Pixels, window: &Window) -> ShapedLine {
         let font = Font {
-            family: "Times New Roman".into(),
+            family: serif_family(window).into(),
             features: FontFeatures::default(),
-            fallbacks: None,
+            fallbacks: Some(FontFallbacks::from_fonts(SERIFS[1..].iter().map(ToString::to_string).collect())),
             weight: FontWeight::NORMAL,
             style: FontStyle::Normal,
         };
