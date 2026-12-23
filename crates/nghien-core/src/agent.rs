@@ -185,7 +185,9 @@ impl EditorCore {
         let composing = self.marked.is_some();
         let before = composing.then(|| (self.agent_sel.clone(), self.agent_side.clone()));
 
-        let start = self.agent_sel.as_ref().unwrap_or(&session.sel);
+        // The agent starts out after what the person has selected, never with it selected: its
+        // first typing would replace it. It takes the selection only by asking.
+        let start = self.agent_sel.clone().unwrap_or_else(|| Selection::caret(session.sel.ordered().1));
         let start = Selection { anchor: session.doc.clamp(&start.anchor), focus: session.doc.clamp(&start.focus) };
         // `side` holds the agent's state going in and the person's during the call.
         let mut side = std::mem::take(&mut self.agent_side);
@@ -280,6 +282,18 @@ mod tests {
 
     fn body(c: &EditorCore) -> String {
         c.session().doc.plain_text(StoryRef::Body)
+    }
+
+    #[test]
+    fn the_agents_first_typing_spares_the_persons_selection() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut c = EditorCore::new(dir.path());
+        c.ime_replace_text(None, "giữ nguyên");
+        c.key_command("select.all", json!({}));
+        assert!(!c.session().sel.is_collapsed());
+        exec(&mut c, "text.insert", json!({"text": " AI"})).unwrap();
+        assert_eq!(body(&c).trim_end(), "giữ nguyên AI");
+        assert_eq!(c.session().selected_text().trim_end(), "giữ nguyên");
     }
 
     #[test]
