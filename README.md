@@ -23,9 +23,16 @@ claude mcp add nghien -- /đường/dẫn/tuyệt/đối/tới/target/release/ng
 Mở app, bật công tắc, rồi mở phiên Claude Code (hoặc `/mcp` để kết nối lại).
 
 - AI sửa đúng tài liệu đang mở, cửa sổ cập nhật ngay.
+- AI có con trỏ và vùng chọn riêng (màu tím, nhãn **AI**), clipboard riêng. Con trỏ của bạn đứng yên
+  theo đúng chữ cũ khi AI sửa, và ngược lại, nên hai bên gõ cùng lúc được. Cửa sổ không cuộn theo AI.
+- Muốn AI làm trên đoạn bạn đang chọn thì nói với nó ("đoạn tao đang chọn"); nó chạy
+  `nghien.takeUserSelection`. Riêng lệnh đầu tiên khi AI chưa có con trỏ thì bắt đầu từ chỗ của bạn.
+- Đang ghép dở một từ mà lệnh của AI đụng tới đoạn đó thì lệnh bị từ chối; sửa chỗ khác thì vẫn chạy.
+- Tắt công tắc hoặc mở tài liệu khác thì con trỏ AI mất; mở tài liệu khác cũng tắt luôn công tắc.
 - **Hoàn tác lượt AI** lấy lại mọi thay đổi của AI kể từ lần cuối bạn tự sửa; bạn sửa tiếp thì nút tắt.
 - **Dừng AI** đóng kết nối ngay, bật lại công tắc mới dùng được.
-- AI chỉ đọc và ghi file trong `~/Library/Application Support/Nghien/agent-files`. AI lưu thì chỉ tạo bản sao.
+- AI chỉ đọc và ghi file trong `~/Library/Application Support/Nghien/agent-files` (đường dẫn tương đối
+  khi lưu, xuất PDF/PNG là tính từ thư mục này). AI lưu thì chỉ tạo bản sao.
 - AI không được mở, đóng, đổi tài liệu, in, chạy macro, hoàn tác thay bạn.
 
 ## Đo và kiểm
@@ -42,8 +49,10 @@ cargo run --release -p nghien-core --example latency -- fixtures/04-dai-120-tran
 
 - Chữ đang ghép (bộ gõ macOS) được vẽ đè lên trang, chưa đẩy chữ phía sau, và dùng font Times New Roman
   cho mọi đoạn.
-- AI và bạn dùng chung một vùng chọn: khi AI `select_text`, con trỏ của bạn nhảy theo. Đừng gõ cùng lúc
-  AI đang sửa. Đang ghép dở một từ thì lệnh sửa của AI bị từ chối.
+- Con trỏ được dời bằng cách so tài liệu trước và sau khi sửa. Khi một lệnh sửa nhiều chỗ cách xa nhau
+  trong lúc thêm bớt đoạn (ví dụ thay tất cả), con trỏ nằm giữa các chỗ đó có thể dạt về đầu vùng sửa.
+- `Cmd+Z` hoàn tác cả thay đổi của AI và đưa con trỏ tới chỗ được hoàn tác.
+- Lệnh AI bị từ chối vì bạn đang ghép dở thì lịch sử **Làm lại** bị mất.
 - Chỉ sửa được thân văn bản (chưa bấm vào đầu trang, chân trang, khung chữ). Chưa có thao tác chuột cho
   bảng và ảnh, chưa có thanh cuộn kéo được, chưa có thu phóng.
 - Kiểm tra chính tả và AutoCorrect tắt (engine chỉ có cho tiếng Anh).
