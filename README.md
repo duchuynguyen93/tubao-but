@@ -23,8 +23,8 @@ sudo apt-get install $(cat scripts/linux/apt-build.txt)
 sudo apt-get install fonts-liberation fonts-crosextra-carlito   # cùng độ rộng chữ với Times New Roman, Arial, Calibri
 ```
 
-Hai hệ này mới được build và chạy thử tự động (`.github/workflows/build.yml`), chưa thử bộ gõ (EVKey, UniKey,
-ibus-bamboo, fcitx5) trên máy thật.
+Hai hệ này mới có workflow build và chạy thử (`.github/workflows/build.yml`), và chưa thử bộ gõ (EVKey,
+UniKey, ibus-bamboo, fcitx5) trên máy thật.
 
 ## Thư mục dữ liệu
 

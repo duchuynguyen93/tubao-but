@@ -36,7 +36,8 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends $(cat scripts/linux/apt-build.txt) \
-            xvfb xauth imagemagick mesa-vulkan-drivers fonts-liberation fonts-crosextra-carlito
+            xvfb xauth openbox dbus-x11 imagemagick mesa-vulkan-drivers \
+            fonts-dejavu-core fonts-liberation fonts-crosextra-carlito
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy

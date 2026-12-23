@@ -13,6 +13,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Text;
 
 public static class Shot {
     [StructLayout(LayoutKind.Sequential)]
@@ -21,6 +22,7 @@ public static class Shot {
     [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
@@ -29,14 +31,15 @@ public static class Shot {
     // Physical pixels, so the picture is not cut off on a scaled display.
     public static void InitDpi() { SetProcessDPIAware(); }
 
-    // The process's first visible window of a real size.
-    public static IntPtr FindWindow(uint pid) {
+    // The process's visible window whose title names the file (not its console).
+    public static IntPtr FindWindow(uint pid, string title) {
         IntPtr found = IntPtr.Zero;
         EnumWindows((h, l) => {
             uint p; GetWindowThreadProcessId(h, out p);
-            RECT r;
-            if (p != pid || !IsWindowVisible(h) || !GetWindowRect(h, out r)) return true;
-            if (r.Right - r.Left < 200 || r.Bottom - r.Top < 200) return true;
+            if (p != pid || !IsWindowVisible(h)) return true;
+            var sb = new StringBuilder(512);
+            GetWindowText(h, sb, 512);
+            if (!sb.ToString().Contains(title)) return true;
             found = h;
             return false;
         }, IntPtr.Zero);
@@ -70,7 +73,7 @@ try {
     $hwnd = [IntPtr]::Zero
     $deadline = (Get-Date).AddSeconds(30)
     while ((Get-Date) -lt $deadline -and -not $proc.HasExited) {
-        $hwnd = [Shot]::FindWindow([uint32]$proc.Id)
+        $hwnd = [Shot]::FindWindow([uint32]$proc.Id, (Split-Path $File -Leaf))
         if ($hwnd -ne [IntPtr]::Zero) { break }
         Start-Sleep -Milliseconds 300
     }
