@@ -79,8 +79,7 @@ impl EditorCore {
 
     /// Select bytes `range` of the anchor paragraph.
     fn select_in_paragraph(&mut self, para: &Pos, range: Range<usize>) {
-        self.headless.session.sel =
-            Selection { anchor: Pos { off: range.start, ..para.clone() }, focus: Pos { off: range.end, ..para.clone() } };
+        self.headless.session.sel = Selection { anchor: Pos { off: range.start, ..para.clone() }, focus: Pos { off: range.end, ..para.clone() } };
     }
 
     /// Put `text` in place of the selection. `correction` marks a rewrite of text just typed,

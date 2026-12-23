@@ -179,9 +179,11 @@ fn serve(stream: UnixStream, proxy: Proxy) {
 impl Drop for Bridge {
     fn drop(&mut self) {
         self.stopped.store(true, Ordering::SeqCst);
-        // Wake the accept loop.
-        UnixStream::connect(&self.socket).ok();
-        if let Some(t) = self.accept.take() {
+        // Wake the accept loop. If the socket file was removed under us it can't be woken: leave
+        // that thread be rather than hang the window.
+        if UnixStream::connect(&self.socket).is_ok()
+            && let Some(t) = self.accept.take()
+        {
             t.join().ok();
         }
         if let Ok(mut all) = self.streams.lock() {

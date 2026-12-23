@@ -77,10 +77,7 @@ fn main() {
             rasters.push((done - laid).as_secs_f64() * 1000.0);
             totals.push((done - start).as_secs_f64() * 1000.0);
         }
-        println!(
-            "{place}: {pages} trang, gõ ở trang {}, mở {open:.0} ms, layout đầu {first_layout:.0} ms, {KEYS} phím (ms)",
-            page + 1
-        );
+        println!("{place}: {pages} trang, gõ ở trang {}, mở {open:.0} ms, layout đầu {first_layout:.0} ms, {KEYS} phím (ms)", page + 1);
         row("layout", layouts);
         row("raster", rasters);
         row("tổng", totals);

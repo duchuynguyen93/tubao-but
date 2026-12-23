@@ -73,7 +73,8 @@ fn an_agent_edits_the_open_document_until_stopped() {
         core.session().doc.plain_text(wordcraft_doc::StoryRef::Body)
     });
 
-    let init = client.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}));
+    let init =
+        client.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}));
     assert_eq!(init["result"]["serverInfo"]["name"], "nghien", "{init}");
     assert!(!init.to_string().contains("WordCraft"), "{init}");
     let tools = client.request("tools/list", json!({}));
