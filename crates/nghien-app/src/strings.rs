@@ -27,6 +27,9 @@ pub const MENU_CUT: &str = "Cắt";
 pub const MENU_COPY: &str = "Sao chép";
 pub const MENU_PASTE: &str = "Dán";
 
+/// The name over the agent's caret.
+pub const AGENT_CARET: &str = "AI";
+
 pub const AGENT_ON: &str = "AI đang được phép điều khiển";
 pub const AGENT_STOPPED: &str = "Đã dừng AI";
 

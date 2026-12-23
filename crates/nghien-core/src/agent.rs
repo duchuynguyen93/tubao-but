@@ -433,10 +433,10 @@ mod tests {
             assert_eq!(result, Err(BUSY_COMPOSING.into()), "{command}");
             assert_eq!((body(&c), places(&c, false), places(&c, true)), (text.clone(), person, agent));
             assert_eq!((c.session().undo_depth(), c.session().dirty), (undo, dirty));
+            // Known loss: the agent's edit cleared the redo history before it was taken back.
+            assert!(!c.session().can_redo());
         }
         assert!(exec(&mut c, "document.text", json!({})).is_ok());
-        // Known loss: the agent's edit cleared the redo history before it was taken back.
-        assert!(!c.session().can_redo());
         c.commit_composition();
         assert_eq!(body(&c), "tôi viết ở đâydang (AI)");
     }

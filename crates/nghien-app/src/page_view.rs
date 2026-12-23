@@ -13,6 +13,7 @@ use gpui_kit::{
 use nghien_core::{Caret, DocLayout, PX_PER_PT};
 
 use crate::editor::Editor;
+use crate::strings;
 
 /// Space around and between pages, logical pixels.
 const GAP: f32 = 16.;
@@ -163,8 +164,15 @@ impl Editor {
             weight: FontWeight::BOLD,
             style: FontStyle::Normal,
         };
-        let run = TextRun { len: 2, font, color: rgb(0xffffff).into(), background_color: None, underline: None, strikethrough: None };
-        let label = window.text_system().shape_line("AI".into(), px(9.), &[run], None);
+        let run = TextRun {
+            len: strings::AGENT_CARET.len(),
+            font,
+            color: rgb(0xffffff).into(),
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+        let label = window.text_system().shape_line(strings::AGENT_CARET.into(), px(9.), &[run], None);
         let height = px(12.);
         let tag = Bounds::new(point(caret.left(), caret.top() - height), size(label.width + px(6.), height));
         window.paint_quad(fill(tag, rgb(AGENT_COLOUR)));
