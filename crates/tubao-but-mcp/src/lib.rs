@@ -9,13 +9,13 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 /// Working name of the app; change it here.
-pub const APP_NAME: &str = "Nghiên";
+pub const APP_NAME: &str = "Bút";
 
 /// Folder name under Application Support (plain ASCII: it ends up in a socket path).
-pub const DATA_DIR_NAME: &str = "Nghien";
+pub const DATA_DIR_NAME: &str = "TuBao/But";
 
 /// Environment variable that moves the app's data folder (tests).
-pub const HOME_ENV: &str = "NGHIEN_HOME";
+pub const HOME_ENV: &str = "TUBAO_BUT_HOME";
 
 /// Longest the relay waits for the app to answer; the app itself gives up sooner.
 pub const REPLY_TIMEOUT: Duration = Duration::from_secs(30);

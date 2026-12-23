@@ -10,7 +10,7 @@ use gpui_kit::{
     Pixels, Point, ScrollEvent, ShapedLine, SharedString, Size, Styled as _, TextAlign, TextRun, UTF16Selection, UnderlineStyle, Window, canvas, div,
     fill, point, px, rgb, rgba, size,
 };
-use nghien_core::{Caret, DocLayout, PX_PER_PT};
+use tubao_but_core::{Caret, DocLayout, PX_PER_PT};
 
 use crate::editor::Editor;
 use crate::strings;
@@ -226,7 +226,7 @@ impl Editor {
                 window.paint_quad(fill(under, rgb(0xffffff)));
                 line.paint(caret.origin, caret.size.height, TextAlign::Left, None, window, cx).ok();
                 let end = self.core.ime_selected_range().zip(self.core.ime_marked_range()).map_or(0, |(s, m)| s.end.saturating_sub(m.start));
-                caret.origin.x += line.x_for_index(nghien_core::offsets::utf16_to_byte(&text, end));
+                caret.origin.x += line.x_for_index(tubao_but_core::offsets::utf16_to_byte(&text, end));
             }
             if focused && (self.core.session().sel.is_collapsed() || self.core.marked_text().is_some()) {
                 window.paint_quad(fill(caret, rgb(0x111111)));
@@ -349,7 +349,7 @@ impl EntityInputHandler for Editor {
 
     fn unmark_text(&mut self, _: &mut Window, cx: &mut Context<Self>) {
         if self.core.marked_text().is_some() {
-            self.edit(cx, nghien_core::EditorCore::commit_composition);
+            self.edit(cx, tubao_but_core::EditorCore::commit_composition);
         }
     }
 
@@ -381,7 +381,7 @@ impl EntityInputHandler for Editor {
         if let (Some(text), Some(marked)) = (self.core.marked_text().map(str::to_string), self.core.ime_marked_range()) {
             let line = self.marked_line(&text, caret.size.height, window);
             let into = range.start.saturating_sub(marked.start);
-            origin.x += line.x_for_index(nghien_core::offsets::utf16_to_byte(&text, into));
+            origin.x += line.x_for_index(tubao_but_core::offsets::utf16_to_byte(&text, into));
         }
         Some(Bounds::new(origin, caret.size))
     }

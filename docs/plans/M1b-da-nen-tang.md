@@ -1,5 +1,7 @@
 # M1b: chạy trên Windows và Linux (làm ngay sau M1a)
 
+> Viết khi app còn mang tên tạm "Nghiên" (`nghien-*`). Nay là **Bút**, `tubao-but-*`. Trong bộ Tứ Bảo, "Nghiên" là app bảng tính.
+
 Yêu cầu của người dùng 2026-12-23: macOS, Windows, Linux là bắt buộc; Android/iOS là tương lai, có thì càng tốt.
 
 ## Hiện trạng (đã rà mã)

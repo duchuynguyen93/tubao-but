@@ -1,5 +1,7 @@
 # M1a: con trỏ riêng cho AI
 
+> Viết khi app còn mang tên tạm "Nghiên" (`nghien-*`). Nay là **Bút**, `tubao-but-*`. Trong bộ Tứ Bảo, "Nghiên" là app bảng tính.
+
 Vấn đề: AI và người dùng chung `session.sel`. AI `select_text` làm con trỏ người dùng nhảy, người
 dùng gõ lúc đó sẽ đè lên đoạn AI vừa chọn.
 

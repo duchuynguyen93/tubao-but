@@ -13,7 +13,7 @@ fn no_app_gives_a_clear_error() {
         "\n"
     );
     let mut out = Vec::new();
-    nghien_mcp::relay(Cursor::new(input), &mut out, &nghien_mcp::socket_path(dir.path())).unwrap();
+    tubao_but_mcp::relay(Cursor::new(input), &mut out, &tubao_but_mcp::socket_path(dir.path())).unwrap();
     let out = String::from_utf8(out).unwrap();
     assert_eq!(out.lines().count(), 1, "{out}");
     assert!(out.contains("\"id\":1") && out.contains("-32000") && out.contains("Cho AI điều khiển"), "{out}");
@@ -24,8 +24,8 @@ fn no_app_gives_a_clear_error() {
 fn binary_does_not_hang_without_the_app() {
     use std::io::Write as _;
     let dir = tempfile::tempdir().unwrap();
-    let mut child = Command::new(env!("CARGO_BIN_EXE_nghien-mcp"))
-        .env(nghien_mcp::HOME_ENV, dir.path())
+    let mut child = Command::new(env!("CARGO_BIN_EXE_tubao-but-mcp"))
+        .env(tubao_but_mcp::HOME_ENV, dir.path())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

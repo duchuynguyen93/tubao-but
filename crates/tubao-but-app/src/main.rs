@@ -1,9 +1,9 @@
-//! `nghien [FILE] [--quit-after SECONDS]`
+//! `tubao-but [FILE] [--quit-after SECONDS]`
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use nghien_app::Config;
+use tubao_but_app::Config;
 
 fn rss_mb() -> u64 {
     let out = std::process::Command::new("ps").args(["-o", "rss=", "-p", &std::process::id().to_string()]).output();
@@ -22,18 +22,18 @@ fn main() {
             file = Some(PathBuf::from(arg));
         }
     }
-    let config = Config { file, data_dir: nghien_core::data_dir() };
+    let config = Config { file, data_dir: tubao_but_core::data_dir() };
 
     gpui_kit::application().with_assets(gpui_kit::assets::Assets).run(move |cx| {
-        nghien_app::init(cx);
+        tubao_but_app::init(cx);
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {
                 cx.quit();
             }
         })
         .detach();
-        let options = nghien_app::window_options(None, cx);
-        let opening = nghien_app::open_window(options, config, cx);
+        let options = tubao_but_app::window_options(None, cx);
+        let opening = tubao_but_app::open_window(options, config, cx);
         cx.spawn(async move |cx| {
             let Some((window, editor)) = opening.await else {
                 cx.update(|cx| cx.quit());

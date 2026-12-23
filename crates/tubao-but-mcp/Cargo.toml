@@ -1,5 +1,5 @@
 [package]
-name = "nghien-mcp"
+name = "tubao-but-mcp"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true

@@ -4,7 +4,7 @@ members = ["crates/*", "vendor/wordcraft/crates/*"]
 exclude = ["vendor/stubs"]
 default-members = ["crates/*"]
 
-# Used by the vendored crates (`version.workspace = true` and so on). The nghien-* crates
+# Used by the vendored crates (`version.workspace = true` and so on). The tubao-but-* crates
 # set their own version.
 [workspace.package]
 version = "0.21.0"
@@ -136,9 +136,9 @@ libc = "0.2"
 
 
 
-# nghien
-nghien-core = { path = "crates/nghien-core" }
-nghien-mcp = { path = "crates/nghien-mcp" }
+# tubao-but
+tubao-but-core = { path = "crates/tubao-but-core" }
+tubao-but-mcp = { path = "crates/tubao-but-mcp" }
 gpui-kit = "1.1.0"
 async-channel = "2"
 tempfile = "3"

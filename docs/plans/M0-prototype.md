@@ -1,5 +1,7 @@
 # Nghiên M0: bản thử lõi WordCraft + GPUI + MCP
 
+> Viết khi app còn mang tên tạm "Nghiên" (`nghien-*`). Nay là **Bút**, `tubao-but-*`. Trong bộ Tứ Bảo, "Nghiên" là app bảng tính.
+
 "Nghiên" (nghiên mực) là tên tạm, đặt trong một hằng số `APP_NAME` để đổi dễ.
 
 ## Câu hỏi M0 phải trả lời

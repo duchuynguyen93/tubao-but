@@ -1,6 +1,6 @@
 //! The real window, rendered off screen by GPUI's Metal renderer, driven like a person and like an
-//! agent (through the built `nghien-mcp` binary). Screenshots go to `$NGHIEN_SHOTS_DIR`, by default
-//! `nghien-shots` next to the test binary.
+//! agent (through the built `tubao-but-mcp` binary). Screenshots go to `$TUBAO_BUT_SHOTS_DIR`, by default
+//! `tubao-but-shots` next to the test binary.
 //!
 //! `harness = false`: AppKit only works on the main thread.
 
@@ -17,19 +17,19 @@ mod mac {
         AnyWindowHandle, Bounds, Context, Entity, EntityInputHandler as _, Modifiers, MouseButton, MouseDownEvent, VisualTestAppContext, Window,
         point, px, size,
     };
-    use nghien_app::{Config, Editor};
     use serde_json::{Value, json};
+    use tubao_but_app::{Config, Editor};
 
     /// The profile folder (`target/debug`): the nearest ancestor of the test binary that holds the
     /// relay (where Cargo puts test binaries depends on its version).
     fn binary_dir() -> PathBuf {
         let exe = std::env::current_exe().expect("test binary");
-        let found = exe.ancestors().skip(1).find(|d| d.join("nghien-mcp").is_file());
-        found.expect("nghien-mcp missing: run `cargo build -p nghien-mcp` first").to_path_buf()
+        let found = exe.ancestors().skip(1).find(|d| d.join("tubao-but-mcp").is_file());
+        found.expect("tubao-but-mcp missing: run `cargo build -p tubao-but-mcp` first").to_path_buf()
     }
 
     fn shots_dir() -> PathBuf {
-        let dir = std::env::var_os("NGHIEN_SHOTS_DIR").map_or_else(|| binary_dir().join("nghien-shots"), PathBuf::from);
+        let dir = std::env::var_os("TUBAO_BUT_SHOTS_DIR").map_or_else(|| binary_dir().join("tubao-but-shots"), PathBuf::from);
         std::fs::create_dir_all(&dir).expect("shots dir");
         dir
     }
@@ -47,11 +47,11 @@ mod mac {
     impl Scene {
         fn start(file: PathBuf, data_dir: PathBuf) -> Self {
             let mut cx = VisualTestAppContext::with_asset_source(gpui_kit::platform::current_platform(false), Arc::new(gpui_kit::assets::Assets));
-            cx.update(nghien_app::init);
+            cx.update(tubao_but_app::init);
             let bounds = Bounds { origin: point(px(-10000.), px(-10000.)), size: size(px(1100.), px(820.)) };
             let opening = cx.update(|cx| {
-                let options = gpui_kit::WindowOptions { focus: false, ..nghien_app::window_options(Some(bounds), cx) };
-                nghien_app::open_window(options, Config { file: Some(file), data_dir }, cx)
+                let options = gpui_kit::WindowOptions { focus: false, ..tubao_but_app::window_options(Some(bounds), cx) };
+                tubao_but_app::open_window(options, Config { file: Some(file), data_dir }, cx)
             });
             let (window, editor) = cx.foreground_executor().block_test(opening).expect("window");
             let mut scene = Self { cx, window, editor };
@@ -128,7 +128,7 @@ mod mac {
         }
     }
 
-    /// An MCP client talking to the real `nghien-mcp` process.
+    /// An MCP client talking to the real `tubao-but-mcp` process.
     struct Agent {
         child: Child,
         stdin: ChildStdin,
@@ -138,8 +138,9 @@ mod mac {
 
     impl Agent {
         fn start(data_dir: &Path) -> Self {
-            let bin = binary_dir().join("nghien-mcp");
-            let mut child = Command::new(bin).env("NGHIEN_HOME", data_dir).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("nghien-mcp");
+            let bin = binary_dir().join("tubao-but-mcp");
+            let mut child =
+                Command::new(bin).env("TUBAO_BUT_HOME", data_dir).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn().expect("tubao-but-mcp");
             let stdin = child.stdin.take().expect("stdin");
             let stdout = child.stdout.take().expect("stdout");
             let (tx, lines) = channel();
@@ -289,7 +290,7 @@ mod mac {
             "initialize",
             json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "1"}}),
         );
-        assert_eq!(init["result"]["serverInfo"]["name"], "nghien", "{init}");
+        assert_eq!(init["result"]["serverInfo"]["name"], "tubao-but", "{init}");
 
         scene.keys("cmd-up");
         // Let the switch finish sliding (the test clock only moves when told to).

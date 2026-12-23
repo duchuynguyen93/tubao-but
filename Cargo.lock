@@ -5237,48 +5237,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
-name = "nghien-app"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "gpui-kit",
- "image",
- "log",
- "nghien-core",
- "nghien-mcp",
- "serde_json",
- "smallvec",
- "tempfile",
-]
-
-[[package]]
-name = "nghien-core"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "log",
- "nghien-mcp",
- "proptest",
- "serde_json",
- "tempfile",
- "unicode-segmentation",
- "wordcraft-doc",
- "wordcraft-engine",
- "wordcraft-geom",
- "wordcraft-layout",
- "wordcraft-mcp",
- "wordcraft-render",
-]
-
-[[package]]
-name = "nghien-mcp"
-version = "0.1.0"
-dependencies = [
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "nix"
 version = "0.31.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8368,6 +8326,48 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d2df906b07856748fa3f6e0ad0cbaa047052d4a7dd609e231c4f72cee8c36f31"
 dependencies = [
  "core_maths",
+]
+
+[[package]]
+name = "tubao-but-app"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "gpui-kit",
+ "image",
+ "log",
+ "serde_json",
+ "smallvec",
+ "tempfile",
+ "tubao-but-core",
+ "tubao-but-mcp",
+]
+
+[[package]]
+name = "tubao-but-core"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "log",
+ "proptest",
+ "serde_json",
+ "tempfile",
+ "tubao-but-mcp",
+ "unicode-segmentation",
+ "wordcraft-doc",
+ "wordcraft-engine",
+ "wordcraft-geom",
+ "wordcraft-layout",
+ "wordcraft-mcp",
+ "wordcraft-render",
+]
+
+[[package]]
+name = "tubao-but-mcp"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

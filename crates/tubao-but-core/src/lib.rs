@@ -10,8 +10,8 @@ pub mod render;
 pub mod track;
 
 pub use editor::EditorCore;
-pub use nghien_mcp::{APP_NAME, data_dir, socket_path};
 pub use render::{PX_PER_PT, PageCache, RenderJob, RenderedPage};
+pub use tubao_but_mcp::{APP_NAME, data_dir, socket_path};
 pub use wordcraft_doc::Pos;
 pub use wordcraft_engine::Selection;
 pub use wordcraft_layout::DocLayout;

@@ -82,7 +82,7 @@ impl Backend for Proxy {
 
 fn brand() -> Brand {
     Brand {
-        name: "nghien",
+        name: "tubao-but",
         title: APP_NAME,
         version: env!("CARGO_PKG_VERSION"),
         hidden_tools: &["screenshot", "click", "key", "ui_inspect", "new_document", "open_document", "parity"],
@@ -91,7 +91,7 @@ fn brand() -> Brand {
 Mọi thao tác là một lệnh: tìm bằng list_commands, chạy bằng execute hoặc batch. Thường dùng: get_text, inspect_document, \
 select_text {{text}} rồi type_text {{text}} để thay đoạn đó, execute format.bold, render_page để xem kết quả. \
 Bạn có con trỏ và vùng chọn riêng, nằm yên giữa các lệnh: select_text và type_text không đụng vùng chọn của người dùng. \
-Khi người dùng nói \"đoạn tao đang chọn\" (hoặc \"chỗ con trỏ của tao\"), chạy execute nghien.takeUserSelection trước: \
+Khi người dùng nói \"đoạn tao đang chọn\" (hoặc \"chỗ con trỏ của tao\"), chạy execute but.takeUserSelection trước: \
 nó đưa con trỏ của bạn tới đó và trả về {{text, collapsed}}. Người dùng đang gõ dở một từ mà lệnh của bạn đụng tới đoạn đó \
 thì lệnh bị từ chối, thử lại sau. Tệp chỉ được đọc và ghi trong thư mục của agent_folders; save_document cần path \
 (tương đối là tính từ thư mục đó) và tạo bản sao."
@@ -113,7 +113,7 @@ impl Bridge {
         let io = |e: std::io::Error| format!("{}: {e}", data_dir.display());
         std::fs::create_dir_all(data_dir).map_err(io)?;
         std::fs::set_permissions(data_dir, std::fs::Permissions::from_mode(0o700)).map_err(io)?;
-        let socket = nghien_mcp::socket_path(data_dir);
+        let socket = tubao_but_mcp::socket_path(data_dir);
         if UnixStream::connect(&socket).is_ok() {
             return Err(format!("Một cửa sổ {APP_NAME} khác đang cho AI điều khiển."));
         }
@@ -126,7 +126,7 @@ impl Bridge {
         let generation = GENERATION.fetch_add(1, Ordering::Relaxed);
         let stopped = Arc::new(AtomicBool::new(false));
         let streams: Arc<Mutex<Vec<UnixStream>>> = Arc::default();
-        let agent_dir = nghien_mcp::agent_dir(data_dir);
+        let agent_dir = tubao_but_mcp::agent_dir(data_dir);
         let accept = {
             let (stopped, streams) = (stopped.clone(), streams.clone());
             std::thread::spawn(move || {

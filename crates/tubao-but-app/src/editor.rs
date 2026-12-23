@@ -12,9 +12,9 @@ use gpui_kit::{
     Bounds, ClipboardItem, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, Pixels, Point,
     PromptButton, PromptLevel, Render, RenderImage, SharedString, Styled as _, Window, div, point, px, rgb,
 };
-use nghien_core::bridge::{AgentRequest, Bridge};
-use nghien_core::{APP_NAME, EditorCore, PageCache, RenderedPage};
 use serde_json::json;
+use tubao_but_core::bridge::{AgentRequest, Bridge};
+use tubao_but_core::{APP_NAME, EditorCore, PageCache, RenderedPage};
 
 use crate::keys;
 use crate::strings;
@@ -52,7 +52,7 @@ pub struct Editor {
 
 impl Editor {
     pub fn new(data_dir: PathBuf, file: Option<&Path>, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let agent_dir = nghien_mcp::agent_dir(&data_dir);
+        let agent_dir = tubao_but_mcp::agent_dir(&data_dir);
         let (core, message) = match file.map(|f| EditorCore::open(f, &agent_dir)) {
             Some(Ok(core)) => (core, None),
             Some(Err(e)) => (EditorCore::new(&agent_dir), Some(strings::open_failed(&e).into())),
@@ -263,7 +263,7 @@ impl Editor {
 
     /// Replace the document with the one at `path`.
     pub fn load(&mut self, path: &Path, window: &mut Window, cx: &mut Context<Self>) {
-        match EditorCore::open(path, &nghien_mcp::agent_dir(&self.data_dir)) {
+        match EditorCore::open(path, &tubao_but_mcp::agent_dir(&self.data_dir)) {
             Ok(core) => {
                 // The agent was let into the old document, not this one.
                 self.set_agent_allowed(false, cx);

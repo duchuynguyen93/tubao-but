@@ -72,7 +72,7 @@ pub(crate) fn read_bounded_line(reader: &mut impl BufRead, max: usize) -> std::i
     String::from_utf8(buf).map(BoundedLine::Line).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
-/// Nghiên: how a host app that isn't WordCraft presents this server, and which tools it has no
+/// Bút: how a host app that isn't WordCraft presents this server, and which tools it has no
 /// use for.
 pub struct Brand {
     pub name: &'static str,
@@ -159,7 +159,7 @@ impl Server {
         Self { inner: craft_mcp_server::Server::new(info, WordcraftTools { backend, brand: None }).with_options(options) }
     }
 
-    /// Nghiên: a server that carries the host app's own name instead of WordCraft's.
+    /// Bút: a server that carries the host app's own name instead of WordCraft's.
     pub fn branded(backend: Box<dyn Backend>, brand: Brand) -> Self {
         let info = Info { name: brand.name, title: brand.title, version: brand.version, max_line: MAX_REQUEST_LINE };
         let options = Options { website_url: None, tool_errors_as_results: true, strict_request_ids: true };

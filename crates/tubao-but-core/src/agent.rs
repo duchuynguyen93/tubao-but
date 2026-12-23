@@ -25,7 +25,7 @@ pub struct AgentTurn {
 }
 
 /// Gives the agent the person's selection ("the text I have selected").
-pub const TAKE_USER_SELECTION: &str = "nghien.takeUserSelection";
+pub const TAKE_USER_SELECTION: &str = "but.takeUserSelection";
 
 /// The session state a command reads and writes besides the document and the selection. The
 /// person and the agent each have their own.

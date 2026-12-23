@@ -2,7 +2,7 @@
 //! through the text input system.
 
 use gpui_kit::{App, KeyBinding, Menu, MenuItem, actions};
-use nghien_core::APP_NAME;
+use tubao_but_core::APP_NAME;
 
 use crate::strings;
 
@@ -10,7 +10,7 @@ use crate::strings;
 pub const CONTEXT: &str = "Editor";
 
 actions!(
-    nghien,
+    tubao_but,
     [
         Open,
         Save,

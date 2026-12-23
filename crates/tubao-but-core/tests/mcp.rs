@@ -3,11 +3,11 @@
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::UnixStream;
 
-use nghien_core::EditorCore;
-use nghien_core::bridge::Bridge;
 use serde_json::{Value, json};
+use tubao_but_core::EditorCore;
+use tubao_but_core::bridge::Bridge;
 
-/// An MCP client talking to the relay on two threads, as a real one talks to `nghien-mcp`.
+/// An MCP client talking to the relay on two threads, as a real one talks to `tubao-but-mcp`.
 struct Client {
     to: UnixStream,
     from: BufReader<UnixStream>,
@@ -18,8 +18,8 @@ impl Client {
     fn start(data: &std::path::Path) -> Self {
         let (to, relay_in) = UnixStream::pair().unwrap();
         let (relay_out, from) = UnixStream::pair().unwrap();
-        let socket = nghien_core::socket_path(data);
-        std::thread::spawn(move || nghien_mcp::relay(BufReader::new(relay_in), relay_out, &socket));
+        let socket = tubao_but_core::socket_path(data);
+        std::thread::spawn(move || tubao_but_mcp::relay(BufReader::new(relay_in), relay_out, &socket));
         Self { to, from: BufReader::new(from), id: 0 }
     }
 
@@ -46,7 +46,7 @@ fn an_agent_edits_the_open_document_until_stopped() {
     use std::os::unix::fs::PermissionsExt as _;
     let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode(&data), 0o700);
-    assert_eq!(mode(&nghien_core::socket_path(&data)), 0o600);
+    assert_eq!(mode(&tubao_but_core::socket_path(&data)), 0o600);
     assert!(Bridge::start(&data, tx).is_err(), "a second window can't take the socket");
 
     let mut client = Client::start(&data);
@@ -54,7 +54,7 @@ fn an_agent_edits_the_open_document_until_stopped() {
     // The document's thread: serves calls until the channel closes, stops the AI when asked.
     let (stop_tx, stop_rx) = std::sync::mpsc::channel::<()>();
     let (stopped_tx, stopped_rx) = std::sync::mpsc::channel::<()>();
-    let agent_dir = nghien_mcp::agent_dir(&data);
+    let agent_dir = tubao_but_mcp::agent_dir(&data);
     let owner = std::thread::spawn(move || {
         let mut core = EditorCore::new(&agent_dir);
         core.ime_replace_text(None, "Xin chào thế giới");
@@ -75,7 +75,7 @@ fn an_agent_edits_the_open_document_until_stopped() {
 
     let init =
         client.request("initialize", json!({"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}}));
-    assert_eq!(init["result"]["serverInfo"]["name"], "nghien", "{init}");
+    assert_eq!(init["result"]["serverInfo"]["name"], "tubao-but", "{init}");
     assert!(!init.to_string().contains("WordCraft"), "{init}");
     let tools = client.request("tools/list", json!({}));
     let names: Vec<&str> = tools["result"]["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
@@ -92,7 +92,7 @@ fn an_agent_edits_the_open_document_until_stopped() {
     stopped_rx.recv().unwrap();
     let refused = client.request("tools/call", json!({"name": "type_text", "arguments": {"text": "không"}}));
     assert_eq!(refused["error"]["code"], -32000, "{refused}");
-    assert!(!nghien_core::socket_path(&data).exists());
+    assert!(!tubao_but_core::socket_path(&data).exists());
 
     assert_eq!(owner.join().unwrap().trim_end(), "Xin chào Việt Nam");
 }

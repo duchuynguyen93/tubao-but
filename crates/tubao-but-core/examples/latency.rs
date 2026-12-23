@@ -1,11 +1,11 @@
 //! Time from a keystroke to the new image of the caret's page, along the path the window uses.
 //!
-//! `cargo run --release -p nghien-core --example latency -- FILE`
+//! `cargo run --release -p tubao-but-core --example latency -- FILE`
 
 use std::process::Command;
 use std::time::Instant;
 
-use nghien_core::{EditorCore, PX_PER_PT, Pos, Selection};
+use tubao_but_core::{EditorCore, PX_PER_PT, Pos, Selection};
 use wordcraft_doc::StoryRef;
 
 const KEYS: usize = 200;
@@ -36,7 +36,7 @@ fn main() {
         eprintln!("usage: latency FILE");
         std::process::exit(2);
     };
-    let agent_dir = std::env::temp_dir().join(format!("nghien-latency-{}", std::process::id()));
+    let agent_dir = std::env::temp_dir().join(format!("tubao-but-latency-{}", std::process::id()));
     println!("file {file}  (RSS before open {:.0} MB)", rss_mb());
 
     for (place, agent) in ["đầu", "giữa", "cuối"].into_iter().flat_map(|p| AGENT.map(|a| (p, a))) {
@@ -70,7 +70,7 @@ fn main() {
                 Pos::new(StoryRef::Body, other.clone(), 0)
             };
             core.session_mut().set_selection(Selection::caret(theirs));
-            core.agent_call("nghien.takeUserSelection", serde_json::json!({})).unwrap_or_else(|e| panic!("{e}"));
+            core.agent_call("but.takeUserSelection", serde_json::json!({})).unwrap_or_else(|e| panic!("{e}"));
         }
         core.session_mut().set_selection(Selection::caret(pos));
 

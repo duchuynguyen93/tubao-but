@@ -50,7 +50,7 @@ pub(crate) fn register(el: Div, cx: &mut Context<Editor>) -> Div {
         PageUp => "caret.pageUp" {},
         PageDown => "caret.pageDown" {},
     );
-    el.on_action(cx.listener(|this, _: &keys::Backspace, _, cx| this.edit(cx, nghien_core::EditorCore::backspace)))
+    el.on_action(cx.listener(|this, _: &keys::Backspace, _, cx| this.edit(cx, tubao_but_core::EditorCore::backspace)))
         .on_action(cx.listener(|this, _: &keys::Copy, _, cx| this.copy(false, cx)))
         .on_action(cx.listener(|this, _: &keys::Cut, _, cx| this.copy(true, cx)))
         .on_action(cx.listener(|this, _: &keys::Paste, _, cx| this.paste(cx)))

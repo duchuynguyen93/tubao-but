@@ -1,5 +1,5 @@
 [package]
-name = "nghien-app"
+name = "tubao-but-app"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -10,22 +10,22 @@ description = "GPUI shell"
 workspace = true
 
 [lib]
-name = "nghien_app"
+name = "tubao_but_app"
 path = "src/lib.rs"
 
 [[bin]]
-name = "nghien"
+name = "tubao-but"
 path = "src/main.rs"
 
 [dependencies]
-nghien-core = { workspace = true }
+tubao-but-core = { workspace = true }
 gpui-kit = { workspace = true }
 image = { workspace = true }
 smallvec = "1"
 serde_json = { workspace = true }
 log = { workspace = true }
 async-channel = { workspace = true }
-nghien-mcp = { workspace = true }
+tubao-but-mcp = { workspace = true }
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

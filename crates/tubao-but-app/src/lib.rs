@@ -1,4 +1,4 @@
-//! The window over [`nghien_core`].
+//! The window over [`tubao_but_core`].
 
 mod actions;
 pub mod editor;
@@ -9,7 +9,7 @@ pub mod strings;
 use std::path::PathBuf;
 
 use gpui_kit::{App, AppContext as _, Bounds, Entity, Pixels, Task, TitlebarOptions, WindowBounds, WindowOptions, px, size};
-use nghien_core::APP_NAME;
+use tubao_but_core::APP_NAME;
 
 pub use editor::Editor;
 
