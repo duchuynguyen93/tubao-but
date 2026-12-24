@@ -30,7 +30,12 @@ pub fn init(cx: &mut App) {
 
 /// The window's options; `bounds` places it (tests put it off screen), else it is centred.
 pub fn window_options(bounds: Option<Bounds<Pixels>>, cx: &mut App) -> WindowOptions {
-    let bounds = bounds.unwrap_or_else(|| Bounds::centered(None, size(px(1100.), px(820.)), cx));
+    let bounds = bounds.unwrap_or_else(|| {
+        let wanted = size(px(1100.), px(820.));
+        // The system adds the title bar and borders around this; on a small screen they need room too.
+        let fits = cx.primary_display().map_or(wanted, |d| wanted.min(&(d.visible_bounds().size - size(px(32.), px(72.)))));
+        Bounds::centered(None, fits, cx)
+    });
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         // Ties the window to the Linux desktop entry, for its icon.
