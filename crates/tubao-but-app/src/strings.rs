@@ -26,6 +26,14 @@ pub const MENU_SELECT_ALL: &str = "Chọn tất cả";
 pub const MENU_CUT: &str = "Cắt";
 pub const MENU_COPY: &str = "Sao chép";
 pub const MENU_PASTE: &str = "Dán";
+pub const MENU_VIEW: &str = "Xem";
+pub const ZOOM_IN: &str = "Phóng to";
+pub const ZOOM_OUT: &str = "Thu nhỏ";
+pub const ZOOM_ACTUAL: &str = "100%";
+pub const FIT_WIDTH: &str = "Vừa chiều rộng";
+/// The status bar's two zoom buttons.
+pub const MINUS: &str = "−";
+pub const PLUS: &str = "+";
 
 /// The name over the agent's caret.
 pub const AGENT_CARET: &str = "AI";
@@ -36,6 +44,10 @@ pub const AGENT_STOPPED: &str = "Đã dừng AI";
 pub fn status(page: usize, pages: usize, words: usize, latency_ms: Option<f64>) -> String {
     let latency = latency_ms.map_or_else(|| "-".to_string(), |ms| format!("{ms:.0} ms"));
     format!("Trang {page}/{pages}   ·   {words} từ   ·   Độ trễ gõ {latency}")
+}
+
+pub fn percent(zoom: f32) -> String {
+    format!("{:.0}%", zoom * 100.)
 }
 
 pub fn open_failed(why: &str) -> String {

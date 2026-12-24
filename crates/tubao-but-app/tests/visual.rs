@@ -13,9 +13,10 @@ mod mac {
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
 
+    use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{
-        AnyWindowHandle, Bounds, Context, Entity, EntityInputHandler as _, Modifiers, MouseButton, MouseDownEvent, VisualTestAppContext, Window,
-        point, px, size,
+        AnyWindowHandle, Axis, Bounds, Context, Entity, EntityInputHandler as _, Modifiers, MouseButton, MouseDownEvent, PinchEvent, Pixels, Point,
+        ScrollDelta, ScrollEvent, TouchPhase, VisualTestAppContext, Window, point, px, size,
     };
     use serde_json::{Value, json};
     use tubao_but_app::{Config, Editor};
@@ -96,6 +97,42 @@ mod mac {
             self.frame();
         }
 
+        /// Click the button with this element id, as the pointer would.
+        fn click_id(&mut self, id: &'static str) {
+            self.cx.update_window(self.window, |_, window, cx| window.click(id, cx)).expect("window");
+            self.frame();
+        }
+
+        fn wheel(&mut self, at: Point<Pixels>, delta: ScrollDelta, modifiers: Modifiers, touch_phase: TouchPhase) {
+            self.cx.simulate_event(self.window, ScrollEvent { position: at, delta, modifiers, touch_phase, ..Default::default() });
+            self.frame();
+        }
+
+        fn zoom(&mut self) -> f32 {
+            self.update(|e, _, _| e.zoom())
+        }
+
+        fn scroll(&mut self) -> Point<Pixels> {
+            self.update(|e, _, _| e.scroll_offset())
+        }
+
+        fn view(&mut self) -> Bounds<Pixels> {
+            self.update(|e, _, _| e.view_bounds())
+        }
+
+        /// The page and point (in points) under a window position.
+        fn page_point(&mut self, at: Point<Pixels>) -> (usize, f32, f32) {
+            self.update(move |e, _, _| e.page_at(at)).expect("a page")
+        }
+
+        fn thumb(&mut self, axis: Axis) -> Option<Bounds<Pixels>> {
+            self.update(move |e, _, _| e.thumb_bounds(axis))
+        }
+
+        fn selection(&mut self) -> String {
+            self.update(|e, _, _| format!("{:?}", e.core.session().sel))
+        }
+
         fn shot(&mut self, name: &str) -> Vec<u8> {
             self.settle();
             let image = self.cx.capture_screenshot(self.window).expect("capture");
@@ -108,6 +145,8 @@ mod mac {
             assert_eq!(bar, *image.get_pixel(4, 4), "the toolbar was painted over");
             let status_y = image.height() - 6;
             assert_eq!(*image.get_pixel(image.width() / 2, status_y), *image.get_pixel(4, status_y), "the status bar was painted over");
+            // Zoomed in, a page can reach both edges: hold the status bar to the toolbar's colour too.
+            assert_eq!(*image.get_pixel(image.width() / 2, status_y), bar, "the status bar was painted over");
             image.into_raw()
         }
 
@@ -241,6 +280,190 @@ mod mac {
 
         agent_scene(&mut scene, &data);
         long_document(&mut scene);
+        scroll_bars(&mut scene);
+        zooming(&mut scene);
+    }
+
+    /// On the 123 pages: drag the thumb, click the track, and neither is an edit.
+    fn scroll_bars(scene: &mut Scene) {
+        scene.keys("cmd-up");
+        let view = scene.view();
+        assert!(scene.thumb(Axis::Horizontal).is_none(), "the page fits at 100%");
+        let thumb = scene.thumb(Axis::Vertical).expect("thumb");
+        let (sel, rev) = (scene.selection(), scene.update(|e, _, _| e.core.session().rev()));
+        // Grabbed, not moved: the view stays.
+        let top = scene.scroll().y;
+        let grab = thumb.center();
+        scene.cx.simulate_mouse_down(scene.window, grab, MouseButton::Left, Modifiers::default());
+        scene.frame();
+        assert_eq!(scene.scroll().y, top);
+        // Dragged on well past the page area.
+        let below = point(grab.x, view.bottom() + px(100.));
+        scene.cx.simulate_mouse_move(scene.window, below, Some(MouseButton::Left), Modifiers::default());
+        scene.frame();
+        let end = scene.scroll().y;
+        let last = scene.page_point(point(view.center().x, view.bottom() - px(40.)));
+        assert_eq!(last.0, 122, "the last page is in view");
+        assert_eq!(scene.selection(), sel, "the caret did not move");
+        assert_eq!(scene.update(|e, _, _| e.core.session().rev()), rev);
+        // Let the AI switch, turned off by opening a document, finish sliding.
+        scene.cx.advance_clock(Duration::from_secs(1));
+        scene.shot("13-keo-thanh-cuon");
+        assert!(scene.update(|e, _, _| e.cached_pages()) <= 4);
+        scene.cx.simulate_mouse_up(scene.window, below, MouseButton::Left, Modifiers::default());
+        scene.cx.simulate_mouse_move(scene.window, grab, None, Modifiers::default());
+        scene.frame();
+        assert_eq!(scene.scroll().y, end, "let go");
+
+        // A click on the track jumps one view.
+        scene.cx.simulate_click(scene.window, point(grab.x, view.top() + px(40.)), Modifiers::default());
+        scene.frame();
+        assert!((scene.scroll().y - (end - view.size.height)).abs() < px(0.5));
+        assert_eq!(scene.selection(), sel);
+
+        // Half a word in the input method survives the bars and the zoom.
+        scene.keys("cmd-down");
+        scene.update(|e, w, cx| e.replace_and_mark_text_in_range(None, " đang ghép", None, w, cx));
+        scene.frame();
+        let (sel, rev) = (scene.selection(), scene.update(|e, _, _| e.core.session().rev()));
+        let held = |scene: &mut Scene| {
+            assert_eq!(scene.update(|e, _, _| e.core.marked_text().map(str::to_owned)).as_deref(), Some(" đang ghép"));
+            assert_eq!(scene.selection(), sel);
+            assert_eq!(scene.update(|e, _, _| e.core.session().rev()), rev);
+        };
+        let thumb = scene.thumb(Axis::Vertical).expect("thumb");
+        scene.cx.simulate_mouse_down(scene.window, thumb.center(), MouseButton::Left, Modifiers::default());
+        scene.cx.simulate_mouse_move(scene.window, point(thumb.center().x, view.top()), Some(MouseButton::Left), Modifiers::default());
+        scene.cx.simulate_mouse_up(scene.window, point(thumb.center().x, view.top()), MouseButton::Left, Modifiers::default());
+        scene.frame();
+        assert_eq!(scene.scroll().y, px(0.), "dragged to the top");
+        held(scene);
+        scene.keys("cmd-=");
+        scene.click_id("zoom-in");
+        assert_eq!(scene.zoom(), 1.25);
+        held(scene);
+        scene.click_id("zoom-reset");
+        held(scene);
+        scene.update(|e, w, cx| e.replace_and_mark_text_in_range(None, "", None, w, cx));
+    }
+
+    /// Clicks must land on the same character at any zoom: note where the caret stands after a few
+    /// presses of the right arrow, then click there from elsewhere.
+    fn click_hits(scene: &mut Scene) {
+        scene.keys("home");
+        for rights in [0, 5] {
+            scene.keys("home");
+            for _ in 0..rights {
+                scene.keys("right");
+            }
+            let want = scene.selection();
+            let caret = scene.update(|e, w, cx| e.bounds_for_range(0..0, Bounds::default(), w, cx)).expect("caret");
+            let in_content = point(caret.origin.x + px(1.), caret.origin.y + caret.size.height / 2.) + scene.scroll();
+            scene.keys("end");
+            assert_ne!(scene.selection(), want);
+            let at = in_content - scene.scroll();
+            scene.cx.simulate_click(scene.window, at, Modifiers::default());
+            scene.frame();
+            assert_eq!(scene.selection(), want, "{rights} characters in, zoom {}", scene.zoom());
+        }
+    }
+
+    fn zooming(scene: &mut Scene) {
+        // Another document keeps the zoom, and zooming is no change to it.
+        scene.keys("cmd-= cmd-+ cmd-=");
+        assert_eq!(scene.zoom(), 1.5);
+        scene.update(|e, w, cx| e.load(&fixture("01-cong-van.docx"), w, cx));
+        scene.frame();
+        assert_eq!(scene.zoom(), 1.5);
+        scene.update(|e, _, cx| {
+            let doc = &e.core.session().doc;
+            let paths = doc.para_paths(Default::default());
+            let path = paths.into_iter().find(|p| doc.para(Default::default(), p).is_some_and(|x| x.text.starts_with("Độc lập"))).expect("heading");
+            e.core.session_mut().set_selection(tubao_but_core::Selection::caret(tubao_but_core::Pos { story: Default::default(), path, off: 0 }));
+            cx.notify();
+        });
+        click_hits(scene);
+        scene.keys("home shift-right shift-right shift-right shift-right shift-right shift-right shift-right");
+        // Let the AI switch, turned off by opening a document, finish sliding.
+        scene.cx.advance_clock(Duration::from_secs(1));
+        scene.shot("11-phong-150");
+
+        scene.keys("cmd-- cmd-- cmd-- cmd-- cmd-- cmd--");
+        assert_eq!(scene.zoom(), 0.5);
+        click_hits(scene);
+        scene.keys("home shift-right shift-right shift-right shift-right shift-right shift-right shift-right");
+        scene.shot("12-thu-50");
+        assert!(!scene.update(|e, _, _| e.core.dirty()));
+        assert!(!scene.update(|e, _, _| e.core.session().can_undo()));
+
+        scene.keys("cmd-0");
+        assert_eq!(scene.zoom(), 1.);
+        scene.click_id("zoom-out");
+        assert_eq!(scene.zoom(), 0.9);
+        scene.click_id("zoom-reset");
+        assert_eq!(scene.zoom(), 1.);
+        // The buttons hand the keyboard back to the page.
+        scene.keys("cmd-=");
+        assert_eq!(scene.zoom(), 1.1);
+
+        anchors(scene);
+    }
+
+    /// What is under the pointer (or the middle of the view, for keys) stays there.
+    fn anchors(scene: &mut Scene) {
+        scene.update(|e, w, cx| e.load(&fixture("04-dai-120-trang.docx"), w, cx));
+        scene.update(|e, _, cx| e.zoom_to(2., cx));
+        scene.frame();
+        let view = scene.view();
+        let plain = Modifiers::default();
+        let command = Modifiers { platform: true, ..Modifiers::default() };
+        let pointer = view.origin + point(px(400.), px(250.));
+        // Somewhere in the middle of the document, and sideways too.
+        let from = scene.scroll();
+        scene.wheel(pointer, ScrollDelta::Pixels(point(px(-100.), px(-30000.))), plain, TouchPhase::Moved);
+        assert_eq!(scene.scroll(), from + point(px(100.), px(30000.)));
+
+        let same = |scene: &mut Scene, at: Point<Pixels>, was: (usize, f32, f32), what: &str| {
+            let now = scene.page_point(at);
+            assert!(now.0 == was.0 && (now.1 - was.1).abs() < 0.5 && (now.2 - was.2).abs() < 0.5, "{what}: {was:?} became {now:?}");
+        };
+        let was = scene.page_point(pointer);
+        scene.wheel(pointer, ScrollDelta::Lines(point(0., 2.)), command, TouchPhase::Moved);
+        assert!(scene.zoom() > 2.);
+        same(scene, pointer, was, "wheel");
+        scene.cx.simulate_event(scene.window, PinchEvent { position: pointer, delta: -0.2, modifiers: plain, phase: TouchPhase::Moved });
+        scene.frame();
+        assert!(scene.zoom() < 2.);
+        same(scene, pointer, was, "pinch");
+        let middle = view.center();
+        let was = scene.page_point(middle);
+        scene.keys("cmd-=");
+        same(scene, middle, was, "key");
+
+        // Shift turns the wheel sideways.
+        let before = scene.scroll();
+        let shift = Modifiers { shift: true, ..Modifiers::default() };
+        scene.wheel(pointer, ScrollDelta::Lines(point(0., -2.)), shift, TouchPhase::Moved);
+        assert!(scene.scroll().x > before.x && scene.scroll().y == before.y);
+
+        // The momentum after a trackpad swipe does not zoom when Cmd goes down during it.
+        let zoom = scene.zoom();
+        let swipe = |y: f32| ScrollDelta::Pixels(point(px(0.), px(y)));
+        scene.wheel(pointer, swipe(-10.), plain, TouchPhase::Started);
+        scene.wheel(pointer, swipe(0.), plain, TouchPhase::Ended);
+        scene.wheel(pointer, swipe(-30.), command, TouchPhase::Moved);
+        assert_eq!(scene.zoom(), zoom);
+
+        // The ceiling on page images still ends in a picture.
+        scene.update(|e, _, cx| e.zoom_to(4., cx));
+        scene.settle();
+        assert!(scene.thumb(Axis::Horizontal).is_some());
+
+        scene.click_id("fit-width");
+        scene.settle();
+        assert!(scene.thumb(Axis::Horizontal).is_none(), "fits, so no sideways bar");
+        let left = scene.page_point(point(view.left() + px(16.), view.center().y));
+        assert!(left.1.abs() < 0.5, "the page starts after the gap: {left:?}");
     }
 
     /// A composition in the middle of a bold heading: the text behind it makes room, and cancelling

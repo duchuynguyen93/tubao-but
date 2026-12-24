@@ -52,6 +52,10 @@ actions!(
         SelectDocEnd,
         PageUp,
         PageDown,
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
+        FitWidth,
         CloseWindow,
         Quit
     ]
@@ -83,6 +87,16 @@ pub fn bind(cx: &mut App) {
             ],
             disabled: false,
         },
+        Menu {
+            name: strings::MENU_VIEW.into(),
+            items: vec![
+                MenuItem::action(strings::ZOOM_IN, ZoomIn),
+                MenuItem::action(strings::ZOOM_OUT, ZoomOut),
+                MenuItem::action(strings::ZOOM_ACTUAL, ZoomReset),
+                MenuItem::action(strings::FIT_WIDTH, FitWidth),
+            ],
+            disabled: false,
+        },
     ]);
 }
 
@@ -106,6 +120,10 @@ fn bindings(mac: bool) -> Vec<KeyBinding> {
         KeyBinding::new(secondary("cmd-c", "ctrl-c"), Copy, c),
         KeyBinding::new(secondary("cmd-x", "ctrl-x"), Cut, c),
         KeyBinding::new(secondary("cmd-v", "ctrl-v"), Paste, c),
+        KeyBinding::new(secondary("cmd-=", "ctrl-="), ZoomIn, c),
+        KeyBinding::new(secondary("cmd-+", "ctrl-+"), ZoomIn, c),
+        KeyBinding::new(secondary("cmd--", "ctrl--"), ZoomOut, c),
+        KeyBinding::new(secondary("cmd-0", "ctrl-0"), ZoomReset, c),
         KeyBinding::new("backspace", Backspace, c),
         KeyBinding::new("shift-backspace", Backspace, c),
         KeyBinding::new(secondary("alt-backspace", "ctrl-backspace"), DeleteWordBack, c),

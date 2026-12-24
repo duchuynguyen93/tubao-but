@@ -4,18 +4,19 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use gpui_kit::component::Disableable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::switch::Switch;
+use gpui_kit::component::{Disableable as _, Sizable as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::{
-    Bounds, ClipboardItem, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, Pixels, Point,
+    Axis, Bounds, ClipboardItem, Context, FocusHandle, InteractiveElement as _, IntoElement, ParentElement as _, PathPromptOptions, Pixels, Point,
     PromptButton, PromptLevel, Render, RenderImage, SharedString, Styled as _, Window, div, point, px, rgb,
 };
 use serde_json::json;
 use tubao_but_core::bridge::{AgentRequest, Bridge};
 use tubao_but_core::{APP_NAME, EditorCore, PageCache, RenderedPage};
 
+use crate::geometry::Gesture;
 use crate::keys;
 use crate::strings;
 
@@ -40,6 +41,12 @@ pub struct Editor {
     /// Bring the caret into view at the next draw. Set by the person's actions, not the agent's.
     pub(crate) follow_caret: bool,
     pub(crate) dragging: bool,
+    /// 1 is 100%. Kept when another document is opened.
+    pub(crate) zoom: f32,
+    /// The scroll bar being dragged, and where along its thumb it was taken.
+    pub(crate) bar_drag: Option<(Axis, f32)>,
+    pub(crate) bar_hover: Option<Axis>,
+    pub(crate) gesture: Gesture,
     bridge: Option<Bridge>,
     calls: async_channel::Sender<AgentRequest>,
     /// The last keystroke still waiting for its page image: when, and which layout.
@@ -86,6 +93,10 @@ impl Editor {
             view: Bounds::default(),
             follow_caret: false,
             dragging: false,
+            zoom: 1.,
+            bar_drag: None,
+            bar_hover: None,
+            gesture: Gesture::default(),
             bridge: None,
             calls,
             pending_edit: None,
@@ -111,8 +122,19 @@ impl Editor {
     pub fn pages_current(&mut self, scale_factor: f32) -> bool {
         let layout = self.core.layout();
         let epoch = self.core.epoch();
-        let wanted = crate::page_view::wanted_pages(&layout, self.view.size, self.scroll);
-        !self.rendering && !wanted.is_empty() && self.cache.next_stale(None, wanted, epoch, crate::page_view::device_scale(scale_factor)).is_none()
+        let zoom = self.zoom;
+        let wanted = crate::page_view::wanted_pages(&layout, self.view.size, self.scroll, zoom);
+        let scale = |page| crate::page_view::page_scale(&layout, page, scale_factor, zoom);
+        !self.rendering && !wanted.is_empty() && self.cache.next_stale(None, wanted, epoch, scale).is_none()
+    }
+
+    pub fn zoom(&self) -> f32 {
+        self.zoom
+    }
+
+    /// The page area, in window coordinates.
+    pub fn view_bounds(&self) -> Bounds<Pixels> {
+        self.view
     }
 
     pub fn cached_pages(&self) -> usize {
@@ -273,6 +295,7 @@ impl Editor {
                     cx.drop_image(image, Some(window));
                 }
                 self.scroll = point(px(0.), px(0.));
+                self.bar_drag = None;
                 self.pending_edit = None;
                 self.latency_ms = None;
                 self.message = None;
@@ -382,14 +405,24 @@ impl Editor {
             )
     }
 
-    fn status_bar(&mut self) -> impl IntoElement {
+    fn status_bar(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let pages = self.core.layout().pages.len();
         let page = self.core.caret().map_or(1, |c| c.page + 1);
         let words = self.core.word_count();
+        let zoom = strings::percent(self.zoom);
+        let zooms = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(px(2.))
+            .child(self.button("zoom-out", strings::MINUS, cx, |this, _, cx| this.zoom_step(false, cx)).xsmall())
+            .child(self.button("zoom-reset", "", cx, |this, _, cx| this.zoom_to(1., cx)).label(zoom).xsmall().min_w(px(46.)))
+            .child(self.button("zoom-in", strings::PLUS, cx, |this, _, cx| this.zoom_step(true, cx)).xsmall())
+            .child(self.button("fit-width", strings::FIT_WIDTH, cx, |this, _, cx| this.fit_width(cx)).xsmall());
         div()
             .flex()
             .flex_none()
-            .justify_between()
+            .gap(px(12.))
             .px(px(12.))
             .h(px(26.))
             .items_center()
@@ -397,8 +430,9 @@ impl Editor {
             .text_color(rgb(0x55555d))
             .border_t_1()
             .border_color(rgb(0xd0d0d5))
-            .child(strings::status(page, pages, words, self.latency_ms))
-            .child(self.message.clone().unwrap_or_default())
+            .child(div().flex_none().child(strings::status(page, pages, words, self.latency_ms)))
+            .child(div().flex_1().min_w_0().truncate().text_right().child(self.message.clone().unwrap_or_default()))
+            .child(zooms)
     }
 }
 
@@ -417,6 +451,6 @@ impl Render for Editor {
             .map(|d| crate::actions::register(d, cx))
             .child(self.toolbar(cx))
             .child(self.page_area(cx))
-            .child(self.status_bar())
+            .child(self.status_bar(cx))
     }
 }

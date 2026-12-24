@@ -124,8 +124,9 @@ impl<T: Clone> PageCache<T> {
     }
 
     /// The next page to raster: `first` (the caret's) before the rest of `wanted`, in order.
-    pub fn next_stale(&self, first: Option<usize>, wanted: std::ops::Range<usize>, epoch: u64, scale: f32) -> Option<usize> {
-        let stale = |p: &usize| self.pages.get(p).is_none_or(|c| c.epoch != epoch || c.scale != scale);
+    /// `scale` is the raster scale each page wants now.
+    pub fn next_stale(&self, first: Option<usize>, wanted: std::ops::Range<usize>, epoch: u64, scale: impl Fn(usize) -> f32) -> Option<usize> {
+        let stale = |p: &usize| self.pages.get(p).is_none_or(|c| c.epoch != epoch || c.scale != scale(*p));
         first.filter(|p| wanted.contains(p)).into_iter().chain(wanted.clone()).find(stale)
     }
 }
@@ -141,7 +142,7 @@ mod tests {
         assert_eq!(cache.accept(0, 4, 2.0, 40), Some(40), "older than shown");
         assert_eq!(cache.get(0), Some(&50));
         assert_eq!(cache.accept(0, 7, 2.0, 70), Some(50), "replaced image is handed back");
-        assert_eq!(cache.next_stale(None, 0..1, 9, 2.0), Some(0), "behind the layout, still to redo");
+        assert_eq!(cache.next_stale(None, 0..1, 9, |_| 2.0), Some(0), "behind the layout, still to redo");
         cache.clear(20);
         assert_eq!(cache.accept(0, 8, 2.0, 80), Some(80), "from the closed document");
     }
@@ -149,12 +150,14 @@ mod tests {
     #[test]
     fn caret_page_first_and_only_neighbours_kept() {
         let mut cache = PageCache::<u32>::default();
-        assert_eq!(cache.next_stale(Some(3), 2..5, 1, 2.0), Some(3));
+        assert_eq!(cache.next_stale(Some(3), 2..5, 1, |_| 2.0), Some(3));
         for p in 2..5 {
             cache.accept(p, 1, 2.0, p as u32);
         }
-        assert_eq!(cache.next_stale(Some(3), 2..5, 1, 2.0), None);
-        assert_eq!(cache.next_stale(Some(3), 2..5, 1, 1.0), Some(3), "scale changed");
+        assert_eq!(cache.next_stale(Some(3), 2..5, 1, |_| 2.0), None);
+        assert_eq!(cache.next_stale(Some(3), 2..5, 1, |_| 1.0), Some(3), "scale changed");
+        let one_page = |p| if p == 4 { 1.0 } else { 2.0 };
+        assert_eq!(cache.next_stale(Some(3), 2..5, 1, one_page), Some(4), "each page has its own scale");
         assert_eq!(cache.retain(4..7).len(), 2);
         assert_eq!(cache.len(), 1);
     }

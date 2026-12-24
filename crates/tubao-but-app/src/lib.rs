@@ -2,6 +2,7 @@
 
 mod actions;
 pub mod editor;
+mod geometry;
 pub mod keys;
 mod page_view;
 pub mod strings;

@@ -26,6 +26,12 @@ sudo apt-get install fonts-liberation fonts-crosextra-carlito   # cùng độ r�
 Hai hệ này mới có workflow build và chạy thử (`.github/workflows/build.yml`), và chưa thử bộ gõ (EVKey,
 UniKey, ibus-bamboo, fcitx5) trên máy thật.
 
+## Thu phóng và cuộn
+
+Phóng từ 25% tới 400%: `Cmd +` (hoặc `Cmd =`), `Cmd -`, `Cmd 0` về 100%, `Cmd` + lăn chuột, chụm hai ngón, hoặc
+các nút ở thanh trạng thái (**Vừa chiều rộng** đặt một lần theo cửa sổ hiện tại). `Shift` + lăn để cuộn ngang.
+Thanh cuộn kéo được; bấm vào rãnh thì nhảy một khung nhìn.
+
 ## Thư mục dữ liệu
 
 Chứa socket cho AI và thư mục `agent-files`:
@@ -80,7 +86,7 @@ cargo run --release -p tubao-but-core --example latency -- fixtures/04-dai-120-t
 - `Cmd+Z` hoàn tác cả thay đổi của AI và đưa con trỏ tới chỗ được hoàn tác.
 - Lệnh AI bị từ chối vì bạn đang ghép dở thì lịch sử **Làm lại** bị mất.
 - Chỉ sửa được thân văn bản (chưa bấm vào đầu trang, chân trang, khung chữ). Chưa có thao tác chuột cho
-  bảng và ảnh, chưa có thanh cuộn kéo được, chưa có thu phóng.
+  bảng và ảnh.
 - Kiểm tra chính tả và AutoCorrect tắt (engine chỉ có cho tiếng Anh).
 - Thoát từ Dock (macOS) hoặc khi tắt máy không hỏi lưu; `Cmd+Q`, `Cmd+W` và nút đóng thì có.
 - Chưa đóng gói (`.app`, bộ cài Windows, gói Linux), chưa hỗ trợ TCVN3, NĐ30.
