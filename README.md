@@ -68,7 +68,7 @@ Mở app, bật công tắc, rồi mở phiên Claude Code (hoặc `/mcp` để 
 ```sh
 cargo test -p tubao-but-core -p tubao-but-mcp
 cargo build -p tubao-but-mcp          # test cửa sổ chạy chương trình này
-cargo test -p tubao-but-app           # trên macOS mở cửa sổ ngoài màn hình
+cargo test -p tubao-but-app           # test cửa sổ, chỉ chạy trên macOS; hệ khác in BỎ QUA
 TUBAO_BUT_SHOTS_DIR=$PWD/docs/shots cargo test -p tubao-but-app --test visual
 cargo run --release -p tubao-but-core --example latency -- fixtures/04-dai-120-trang.docx
 ```

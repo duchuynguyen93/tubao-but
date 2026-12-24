@@ -352,6 +352,10 @@ mod mac {
 
 fn main() {
     #[cfg(target_os = "macos")]
-    mac::run();
-    println!("visual: ok");
+    {
+        mac::run();
+        println!("visual: ok");
+    }
+    #[cfg(not(target_os = "macos"))]
+    println!("visual: BỎ QUA, chỉ chạy trên macOS");
 }
