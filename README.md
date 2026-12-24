@@ -75,8 +75,6 @@ cargo run --release -p tubao-but-core --example latency -- fixtures/04-dai-120-t
 
 ## Giới hạn của bản thử
 
-- Chữ đang ghép được vẽ đè lên trang, chưa đẩy chữ phía sau, và dùng font Times New Roman (không có thì
-  Liberation Serif, Tinos, Noto Serif, DejaVu Serif) cho mọi đoạn.
 - Con trỏ được dời bằng cách so tài liệu trước và sau khi sửa. Khi một lệnh sửa nhiều chỗ cách xa nhau
   trong lúc thêm bớt đoạn (ví dụ thay tất cả), con trỏ nằm giữa các chỗ đó có thể dạt về đầu vùng sửa.
 - `Cmd+Z` hoàn tác cả thay đổi của AI và đưa con trỏ tới chỗ được hoàn tác.

@@ -193,6 +193,7 @@ mod mac {
         let mut scene = Scene::start(copy.clone(), data.clone());
         assert_eq!(scene.update(|e, _, _| e.core.layout().pages.len()), 1);
         scene.shot("01-mo-cong-van");
+        composing_mid_line(&mut scene);
 
         // A new line at the end, typed as an input method would: keys, then a composition.
         scene.keys("cmd-down enter");
@@ -240,6 +241,31 @@ mod mac {
 
         agent_scene(&mut scene, &data);
         long_document(&mut scene);
+    }
+
+    /// A composition in the middle of a bold heading: the text behind it makes room, and cancelling
+    /// leaves the document alone.
+    fn composing_mid_line(scene: &mut Scene) {
+        let line = "Độc lập - Tự do - Hạnh phúc";
+        let at = "Độc lập - ".len();
+        scene.update(|e, _, cx| {
+            let doc = &e.core.session().doc;
+            let paths = doc.para_paths(Default::default());
+            let path = paths.into_iter().find(|p| doc.para(Default::default(), p).is_some_and(|x| x.text == line)).expect("heading");
+            let pos = tubao_but_core::Pos { story: Default::default(), path, off: at };
+            e.core.session_mut().set_selection(tubao_but_core::Selection::caret(pos));
+            cx.notify();
+        });
+        let right_of_caret = |scene: &mut Scene| scene.update(|e, _, _| e.core.marked_caret(usize::MAX).expect("caret").x);
+        let before = right_of_caret(scene);
+        scene.update(|e, w, cx| e.replace_and_mark_text_in_range(None, "vững bền ", None, w, cx));
+        assert!(right_of_caret(scene) != before, "the caret is behind the composition");
+        assert!(!scene.update(|e, _, _| e.core.marked_rects()).is_empty(), "underlined");
+        assert_eq!(scene.text(), line, "marked text stays out of the document");
+        scene.shot("10-ghep-giua-dong");
+        scene.update(|e, w, cx| e.replace_and_mark_text_in_range(None, "", None, w, cx));
+        assert_eq!(scene.text(), line);
+        assert!(!scene.update(|e, _, _| e.core.dirty()), "cancelling leaves nothing");
     }
 
     /// Click, double-click and drag on the last line, which is on page 2 with the view scrolled.

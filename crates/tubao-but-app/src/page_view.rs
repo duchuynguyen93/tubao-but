@@ -2,13 +2,12 @@
 //! handler.
 
 use std::ops::Range;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use gpui_kit::{
-    App, AppContext as _, Bounds, ContentMask, Context, Corners, DispatchPhase, ElementInputHandler, Entity, EntityInputHandler, Font, FontFallbacks,
-    FontFeatures, FontStyle, FontWeight, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
-    ParentElement as _, Pixels, Point, ScrollEvent, ShapedLine, SharedString, Size, Styled as _, TextAlign, TextRun, UTF16Selection, UnderlineStyle,
-    Window, canvas, div, fill, point, px, rgb, rgba, size,
+    App, AppContext as _, Bounds, ContentMask, Context, Corners, DispatchPhase, ElementInputHandler, Entity, EntityInputHandler, Font, FontFeatures,
+    FontStyle, FontWeight, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
+    Pixels, Point, ScrollEvent, Size, Styled as _, TextAlign, TextRun, UTF16Selection, Window, canvas, div, fill, point, px, rgb, rgba, size,
 };
 use tubao_but_core::{Caret, DocLayout, PX_PER_PT};
 
@@ -20,19 +19,6 @@ const GAP: f32 = 16.;
 
 const AGENT_COLOUR: u32 = 0x8b3fd9;
 const AGENT_SELECTION: u32 = 0x8b3fd938;
-
-/// Times New Roman, then fonts to stand in for it (the first two have the same widths).
-const SERIFS: [&str; 5] = ["Times New Roman", "Liberation Serif", "Tinos", "Noto Serif", "DejaVu Serif"];
-
-/// The first of [`SERIFS`] that is installed. Asked for a family that isn't, gpui draws in its
-/// interface font and never tries the font's `fallbacks`, so the choice is made here.
-fn serif_family(window: &Window) -> &'static str {
-    static FAMILY: OnceLock<&str> = OnceLock::new();
-    FAMILY.get_or_init(|| {
-        let installed = window.text_system().all_font_names();
-        SERIFS.into_iter().find(|f| installed.iter().any(|name| name == f)).unwrap_or(SERIFS[0])
-    })
-}
 
 /// Device pixels per point for page images.
 pub fn device_scale(scale_factor: f32) -> f32 {
@@ -146,26 +132,6 @@ impl Editor {
         .detach();
     }
 
-    /// The composition, shaped in a font close to the text around it.
-    fn marked_line(&self, text: &str, height: Pixels, window: &Window) -> ShapedLine {
-        let font = Font {
-            family: serif_family(window).into(),
-            features: FontFeatures::default(),
-            fallbacks: Some(FontFallbacks::from_fonts(SERIFS[1..].iter().map(ToString::to_string).collect())),
-            weight: FontWeight::NORMAL,
-            style: FontStyle::Normal,
-        };
-        let run = TextRun {
-            len: text.len(),
-            font,
-            color: rgb(0x111111).into(),
-            background_color: None,
-            underline: Some(UnderlineStyle { thickness: px(1.), color: None, wavy: false }),
-            strikethrough: None,
-        };
-        window.text_system().shape_line(SharedString::from(text.to_string()), height * 0.87, &[run], None)
-    }
-
     /// The agent's caret: a purple bar with its name over it.
     fn paint_agent_caret(&self, mut caret: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         caret.size.width = caret.size.width.max(px(2.));
@@ -231,19 +197,17 @@ impl Editor {
         {
             self.paint_agent_caret(at(bounds), window, cx);
         }
-        if let Some(caret) = self.caret_bounds() {
-            let mut caret = at(caret);
-            if let Some(text) = self.core.marked_text().map(str::to_string) {
-                let line = self.marked_line(&text, caret.size.height, window);
-                let under = Bounds::new(caret.origin, size(line.width, caret.size.height));
-                window.paint_quad(fill(under, rgb(0xffffff)));
-                line.paint(caret.origin, caret.size.height, TextAlign::Left, None, window, cx).ok();
-                let end = self.core.ime_selected_range().zip(self.core.ime_marked_range()).map_or(0, |(s, m)| s.end.saturating_sub(m.start));
-                caret.origin.x += line.x_for_index(tubao_but_core::offsets::utf16_to_byte(&text, end));
+        for (page, rect) in self.core.marked_rects() {
+            if seen.contains(&page) {
+                let r = at(on_page(rects[page], rect.x, rect.y, rect.w, rect.h));
+                window.paint_quad(fill(Bounds::new(point(r.left(), r.bottom()), size(r.size.width, px(1.))), rgb(0x111111)));
             }
-            if focused && (self.core.session().sel.is_collapsed() || self.core.marked_text().is_some()) {
-                window.paint_quad(fill(caret, rgb(0x111111)));
-            }
+        }
+        if focused
+            && (self.core.session().sel.is_collapsed() || self.core.marked_text().is_some())
+            && let Some(caret) = self.caret_bounds()
+        {
+            window.paint_quad(fill(at(caret), rgb(0x111111)));
         }
         // Where the view is in the document.
         if content.height > bounds.size.height {
@@ -388,15 +352,11 @@ impl EntityInputHandler for Editor {
     }
 
     /// Where the input method puts its candidate window.
-    fn bounds_for_range(&mut self, range: Range<usize>, _: Bounds<Pixels>, window: &mut Window, _: &mut Context<Self>) -> Option<Bounds<Pixels>> {
-        let caret = self.caret_bounds()?;
-        let mut origin = caret.origin + self.view.origin - self.scroll;
-        if let (Some(text), Some(marked)) = (self.core.marked_text().map(str::to_string), self.core.ime_marked_range()) {
-            let line = self.marked_line(&text, caret.size.height, window);
-            let into = range.start.saturating_sub(marked.start);
-            origin.x += line.x_for_index(tubao_but_core::offsets::utf16_to_byte(&text, into));
-        }
-        Some(Bounds::new(origin, caret.size))
+    fn bounds_for_range(&mut self, range: Range<usize>, _: Bounds<Pixels>, _: &mut Window, _: &mut Context<Self>) -> Option<Bounds<Pixels>> {
+        let into = self.core.ime_marked_range().map_or(0, |marked| range.start.saturating_sub(marked.start));
+        let caret = self.core.marked_caret(into)?;
+        let caret = self.bounds_of(&caret)?;
+        Some(Bounds::new(caret.origin + self.view.origin - self.scroll, caret.size))
     }
 
     fn character_index_for_point(&mut self, _: Point<Pixels>, _: &mut Window, _: &mut Context<Self>) -> Option<usize> {

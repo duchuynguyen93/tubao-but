@@ -3737,6 +3737,18 @@ fn preview_layout_keeps_the_word_being_typed_unmarked() {
     assert_eq!(marks(&preview, &copy), ["helo"]);
 }
 
+/// Bold turned on at a caret is waiting, not in the document: the preview types with it too.
+#[test]
+fn preview_layout_types_with_the_formatting_waiting_at_the_caret() {
+    let mut s = Session::new(wordcraft_doc::Document::from_text("Lanterns"));
+    run(&mut s, "caret.docEnd", json!({}));
+    run(&mut s, "format.bold", json!({}));
+    let (copy, sel, _) = s.preview_layout("text.insert", &json!({"text": "x"})).expect("text can be typed here");
+    assert_eq!(copy.para_at(&sel.focus).unwrap().props_of_char("Lanterns".len()).bold, Some(true));
+    assert!(s.waiting().is_some(), "the document's own caret still waits");
+    assert_eq!(s.doc.plain_text(StoryRef::Body), "Lanterns");
+}
+
 #[test]
 fn delete_row_on_a_merge_start_promotes_the_cell_below() {
     use wordcraft_doc::props::VMerge;

@@ -14,7 +14,7 @@ use wordcraft_layout::hit::Caret;
 use wordcraft_mcp::Headless;
 
 use crate::agent::{AgentTurn, Side};
-use crate::ime::Composition;
+use crate::ime::{Composition, Preview};
 use crate::track;
 
 /// Layout generations, unique in the process, so a page image of a closed document can never pass
@@ -30,6 +30,8 @@ pub struct EditorCore {
     epoch: u64,
     words: Option<(u64, usize)>,
     pub(crate) marked: Option<Composition>,
+    /// The page with the composition typed in, which is what is drawn while composing.
+    pub(crate) preview: Option<Preview>,
     pub(crate) turn: Option<AgentTurn>,
     /// The agent's own caret or selection, once it has made a call. The session's selection is
     /// always the person's, except inside `agent_call`.
@@ -67,7 +69,7 @@ impl EditorCore {
         prepare(&mut session);
         let mut headless = Headless::default().with_automation_roots(Some(agent_roots(agent_dir)));
         headless.session = session;
-        Self { headless, layout: None, epoch: 0, words: None, marked: None, turn: None, agent_sel: None, agent_side: Side::default() }
+        Self { headless, layout: None, epoch: 0, words: None, marked: None, preview: None, turn: None, agent_sel: None, agent_side: Side::default() }
     }
 
     /// Open `path`.
@@ -86,9 +88,11 @@ impl EditorCore {
         &mut self.headless.session
     }
 
-    /// The current layout. [`EditorCore::epoch`] changes whenever it is a new one.
+    /// The layout on screen: with a composition, of the document as it would be with that typed.
+    /// [`EditorCore::epoch`] changes whenever it is a new one.
     pub fn layout(&mut self) -> Arc<DocLayout> {
-        let layout = self.headless.session.layout();
+        self.refresh_preview();
+        let layout = self.preview_layout().unwrap_or_else(|| self.headless.session.layout());
         if self.layout.as_ref().is_none_or(|old| !Arc::ptr_eq(old, &layout)) {
             self.layout = Some(layout.clone());
             self.epoch = EPOCH.fetch_add(1, Ordering::Relaxed);
@@ -217,20 +221,20 @@ impl EditorCore {
     // ---- what to draw ----
 
     pub fn caret(&mut self) -> Option<Caret> {
-        let layout = self.layout();
-        let session = self.session();
-        layout.caret_on(&session.sel.focus, session.page_hint)
+        let into = self.marked.as_ref().map_or(0, |c| c.selected.end);
+        self.marked_caret(into)
     }
 
-    /// Highlight rectangles of the selection: (page, rectangle in points).
+    /// Highlight rectangles of the selection: (page, rectangle in points). None while composing,
+    /// as the composition has taken the selection's place.
     pub fn selection_rects(&mut self) -> Vec<(usize, Rect)> {
         let layout = self.layout();
-        let session = self.session();
-        if session.sel.is_collapsed() {
+        let (doc, sel) = self.showing();
+        if self.marked.is_some() || sel.is_collapsed() {
             return Vec::new();
         }
-        let (a, b) = session.sel.ordered();
-        layout.selection_rects(&session.doc, &a, &b, session.page_hint)
+        let (a, b) = sel.ordered();
+        layout.selection_rects(doc, &a, &b, self.session().page_hint)
     }
 
     /// The agent's selection, once it has made a call.
@@ -240,15 +244,15 @@ impl EditorCore {
 
     pub fn agent_caret(&mut self) -> Option<Caret> {
         let layout = self.layout();
-        layout.caret_on(&self.agent_sel.as_ref()?.focus, self.session().page_hint)
+        layout.caret_on(&self.showing_agent_selection()?.focus, self.session().page_hint)
     }
 
     /// Like [`EditorCore::selection_rects`], for the agent's selection.
     pub fn agent_selection_rects(&mut self) -> Vec<(usize, Rect)> {
         let layout = self.layout();
-        let Some(sel) = self.agent_sel.as_ref().filter(|s| !s.is_collapsed()) else { return Vec::new() };
+        let Some(sel) = self.showing_agent_selection().filter(|s| !s.is_collapsed()) else { return Vec::new() };
         let (a, b) = sel.ordered();
-        layout.selection_rects(&self.session().doc, &a, &b, self.session().page_hint)
+        layout.selection_rects(self.showing().0, &a, &b, self.session().page_hint)
     }
 
     /// Forget the agent's caret and clipboard (the switch is off).

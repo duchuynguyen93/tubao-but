@@ -58,7 +58,8 @@ impl EditorCore {
     /// A snapshot of `page`. Cheap: the document's blocks and the layout are shared.
     pub fn render_job(&mut self, page: usize, scale: f32) -> RenderJob {
         let layout = self.layout();
-        RenderJob { page, epoch: self.epoch(), scale, doc: self.session().doc.clone(), layout }
+        let (doc, epoch) = (self.showing().0.clone(), self.epoch());
+        RenderJob { page, epoch, scale, doc, layout }
     }
 }
 

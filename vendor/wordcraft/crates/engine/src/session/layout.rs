@@ -175,6 +175,9 @@ impl Session {
         let at = self.sel.focus.clone();
         let mut copy = Session::with_registry(self.doc.clone(), self.registry.clone());
         copy.sel = self.sel.clone();
+        // Formatting waiting at the caret (Bold, then typing) is what the command would type with.
+        copy.pending = self.pending.clone();
+        copy.pending_at = self.pending_at.clone();
         copy.column = self.column.clone();
         copy.widened = self.widened.clone();
         copy.view = self.view.clone();
