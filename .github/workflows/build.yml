@@ -50,6 +50,64 @@ jobs:
       - run: cargo clippy --locked -p tubao-but-core -p tubao-but-mcp -p tubao-but-app --all-targets -- -D warnings
       - run: cargo build --release --locked -p tubao-but-app -p tubao-but-mcp
 
+      - name: Package (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          function Find-Iscc {
+            $found = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+            if (-not $found) {
+              $found = Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup *\ISCC.exe", "$env:ProgramFiles\Inno Setup *\ISCC.exe" -ErrorAction SilentlyContinue |
+                Select-Object -First 1 -ExpandProperty FullName
+            }
+            return $found
+          }
+          $iscc = Find-Iscc
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            $iscc = Find-Iscc
+          }
+          if (-not $iscc) { throw "Inno Setup not found" }
+          # The app's version; the one in ./Cargo.toml is the vendored engine's.
+          if ((Get-Content crates/tubao-but-app/Cargo.toml -Raw) -notmatch '(?m)^version = "([^"]+)"') { throw "no version" }
+          & $iscc "/DAppVersion=$($Matches[1])" installer\but.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package (Linux)
+        if: runner.os == 'Linux'
+        run: bash scripts/package-linux.sh --skip-build
+
+      # From here on only the installed programs are run.
+      - name: Install (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Resolve-Path dist\*-setup.exe).Path
+          $p = Start-Process -FilePath $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART' -PassThru
+          $null = $p.Handle # keep the handle so ExitCode is not empty
+          if (-not $p.WaitForExit(180000)) { throw "setup did not finish in 180 s" }
+          if ($p.ExitCode -ne 0) { throw "setup exit code $($p.ExitCode)" }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\TuBaoBut'
+          Get-ChildItem -Recurse -Name $dir
+          "APP=$dir\tubao-but.exe" >> $env:GITHUB_ENV
+          "MCP=$dir\tubao-but-mcp.exe" >> $env:GITHUB_ENV
+      - name: Install (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y --no-install-recommends ./dist/*.deb
+          dpkg -L tubao-but
+          echo "APP=/usr/bin/tubao-but" >> "$GITHUB_ENV"
+          echo "MCP=/usr/bin/tubao-but-mcp" >> "$GITHUB_ENV"
+      - name: The installed relay answers
+        shell: bash
+        env:
+          TUBAO_BUT_HOME: ${{ runner.temp }}/mcp-home
+        run: |
+          # The app is not running, so the reply is a refusal; it shows the program starts.
+          request='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+          reply=$(printf '%s\n' "$request" | "$MCP")
+          echo "$reply"
+          grep -F '"jsonrpc"' <<<"$reply"
+
       - name: Prepare a copy of a document
         shell: bash
         run: |
@@ -61,14 +119,14 @@ jobs:
         shell: powershell
         env:
           TUBAO_BUT_HOME: ${{ runner.temp }}/but-home
-        run: ./scripts/ci/window-shot.ps1 -Exe target/release/tubao-but.exe -File "$env:RUNNER_TEMP\cong-van.docx" -OutDir shots
+        run: ./scripts/ci/window-shot.ps1 -Exe $env:APP -File "$env:RUNNER_TEMP\cong-van.docx" -OutDir shots
       - name: Run the app (Linux)
         if: runner.os == 'Linux'
         env:
           TUBAO_BUT_HOME: ${{ runner.temp }}/but-home
         run: |
           xvfb-run -a -s "-screen 0 1280x900x24" \
-            bash scripts/ci/window-shot.sh target/release/tubao-but "$RUNNER_TEMP/cong-van.docx" shots
+            bash scripts/ci/window-shot.sh "$APP" "$RUNNER_TEMP/cong-van.docx" shots
       - name: The pages were shown
         shell: bash
         run: |
@@ -86,9 +144,7 @@ jobs:
         with:
           name: tubao-but-${{ matrix.name }}
           path: |
-            target/release/tubao-but
-            target/release/tubao-but-mcp
-            target/release/tubao-but.exe
-            target/release/tubao-but-mcp.exe
+            dist/*-setup.exe
+            dist/*.deb
           if-no-files-found: error
           retention-days: 14

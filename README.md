@@ -3,7 +3,24 @@
 Bản thử M0: soạn thảo Word trên macOS, Windows và Linux, giao diện GPUI, lõi là engine của WordCraft 0.21.0
 (`vendor/wordcraft/`, xem `VENDORED.md`), gõ tiếng Việt, và cho AI agent sửa tài liệu đang mở qua MCP.
 
-## Chạy
+## Cài từ gói
+
+Gói cài do workflow `build` tạo (Windows, Linux; tải ở mục Artifacts của lần chạy) hoặc tự build bằng script
+(macOS). Chưa có bản phát hành. Các gói **chưa được ký** bằng chứng chỉ, nên hệ điều hành sẽ cảnh báo.
+
+| Hệ | Gói | Cài | `tubao-but-mcp` sau khi cài |
+| --- | --- | --- | --- |
+| macOS 12+, chip Apple | `TuBaoBut-<phiên bản>-macos-arm64.dmg`, tạo bằng `scripts/package-macos.sh` | kéo **Tứ Bảo Bút** vào Applications | `/Applications/Tứ Bảo Bút.app/Contents/MacOS/tubao-but-mcp` |
+| Windows x64 | `TuBaoBut-<phiên bản>-windows-x64-setup.exe` | chạy file, không cần quyền quản trị | `%LOCALAPPDATA%\Programs\TuBaoBut\tubao-but-mcp.exe` |
+| Ubuntu 24.04+ amd64 | `tubao-but_<phiên bản>_amd64.deb` | `sudo apt-get install ./tubao-but_<phiên bản>_amd64.deb` | `/usr/bin/tubao-but-mcp` |
+
+- macOS: app chỉ ký ad-hoc, không notarize, nên Gatekeeper chặn lần mở đầu. Mở thử một lần, rồi vào
+  **Cài đặt hệ thống > Quyền riêng tư & Bảo mật** và bấm **Vẫn mở** (Open Anyway).
+- Windows: SmartScreen báo "Windows protected your PC"; bấm **More info** rồi **Run anyway**.
+- Cả ba gói thêm app vào **Mở bằng** (Open With) của file `.docx` và không đổi app mặc định. App chỉ mở một
+  tài liệu: mở nhiều file cùng lúc trên macOS thì chỉ file cuối được mở.
+
+## Chạy từ mã nguồn
 
 ```sh
 cargo build --release -p tubao-but-app -p tubao-but-mcp
@@ -54,6 +71,9 @@ Công tắc **Cho AI điều khiển** mặc định tắt. Đăng ký MCP cho C
 claude mcp add tubao-but -- /đường/dẫn/tuyệt/đối/tới/target/release/tubao-but-mcp
 ```
 
+Bản cài từ gói thì dùng đường dẫn `tubao-but-mcp` ở bảng trên (đặt trong ngoặc kép nếu có dấu cách), không cần
+build.
+
 Mở app, bật công tắc, rồi mở phiên Claude Code (hoặc `/mcp` để kết nối lại).
 
 - AI sửa đúng tài liệu đang mở, cửa sổ cập nhật ngay.
@@ -89,5 +109,5 @@ cargo run --release -p tubao-but-core --example latency -- fixtures/04-dai-120-t
   bảng và ảnh.
 - Kiểm tra chính tả và AutoCorrect tắt (engine chỉ có cho tiếng Anh).
 - Thoát từ Dock (macOS) hoặc khi tắt máy không hỏi lưu; `Cmd+Q`, `Cmd+W` và nút đóng thì có.
-- Chưa đóng gói (`.app`, bộ cài Windows, gói Linux), chưa hỗ trợ TCVN3, NĐ30.
+- Gói cài chưa ký, chưa có bản phát hành; chưa hỗ trợ TCVN3, NĐ30.
 - Windows và Linux chưa có thanh menu; dùng nút trên thanh công cụ và phím tắt.

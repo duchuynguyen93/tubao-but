@@ -30,6 +30,13 @@ enum After {
     Load(PathBuf),
 }
 
+/// A document the system asked the app to open.
+struct Incoming {
+    path: PathBuf,
+    /// Others came with it and were dropped.
+    several: bool,
+}
+
 pub struct Editor {
     pub core: EditorCore,
     pub(crate) data_dir: PathBuf,
@@ -54,6 +61,10 @@ pub struct Editor {
     pub latency_ms: Option<f64>,
     message: Option<SharedString>,
     prompting: bool,
+    /// Open and save panels that are up. They don't block the window.
+    panels: u32,
+    /// Sent by the system while the save prompt was up.
+    incoming: Option<Incoming>,
     closing: bool,
 }
 
@@ -103,6 +114,8 @@ impl Editor {
             latency_ms: None,
             message,
             prompting: false,
+            panels: 0,
+            incoming: None,
             closing: false,
         }
     }
@@ -139,6 +152,11 @@ impl Editor {
 
     pub fn cached_pages(&self) -> usize {
         self.cache.len()
+    }
+
+    /// The message in the status bar.
+    pub fn message(&self) -> Option<&str> {
+        self.message.as_deref()
     }
 
     // ---- editing ----
@@ -193,9 +211,12 @@ impl Editor {
         }
         let dir = tubao_but_mcp::platform::documents_dir().unwrap_or_else(|| self.data_dir.clone());
         let chosen = cx.prompt_for_new_path(&dir, Some(strings::SUGGESTED_NAME));
+        self.panels += 1;
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(path))) = chosen.await else { return };
+            let chosen = chosen.await;
             this.update_in(cx, |this, window, cx| {
+                this.panels -= 1;
+                let Ok(Ok(Some(path))) = chosen else { return };
                 match this.core.save(Some(&path)) {
                     Ok(()) => then(this, window, cx),
                     Err(e) => this.message = Some(strings::save_failed(&e).into()),
@@ -227,6 +248,12 @@ impl Editor {
                     Ok(0) => this.save(move |this, window, cx| this.proceed(after, window, cx), window, cx),
                     Ok(2) => this.proceed(after, window, cx),
                     _ => {}
+                }
+                // If the answer brought up a save panel, this refuses the file and says so.
+                if let Some(incoming) = this.incoming.take()
+                    && !this.closing
+                {
+                    this.open_incoming(incoming, window, cx);
                 }
             })
             .ok();
@@ -270,10 +297,13 @@ impl Editor {
         // The person has agreed to leave the document as it is now; an agent may still change it.
         let rev = self.core.session().rev();
         let chosen = cx.prompt_for_paths(PathPromptOptions { files: true, directories: false, multiple: false, prompt: None });
+        self.panels += 1;
         cx.spawn_in(window, async move |this, cx| {
-            let Ok(Ok(Some(paths))) = chosen.await else { return };
-            let Some(path) = paths.into_iter().next() else { return };
+            let chosen = chosen.await;
             this.update_in(cx, |this, window, cx| {
+                this.panels -= 1;
+                let Ok(Ok(Some(paths))) = chosen else { return };
+                let Some(path) = paths.into_iter().next() else { return };
                 if this.core.session().rev() == rev || this.may_close(After::Load(path.clone()), window, cx) {
                     this.load(&path, window, cx);
                 }
@@ -281,6 +311,43 @@ impl Editor {
             .ok();
         })
         .detach();
+    }
+
+    /// Open what the system sent (a document opened from Finder). There is one document, so only the
+    /// last file is opened, after the same question about unsaved changes as the Open button.
+    pub fn open_files(&mut self, mut paths: Vec<PathBuf>, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(path) = paths.pop() else { return };
+        self.open_incoming(Incoming { path, several: !paths.is_empty() }, window, cx);
+    }
+
+    /// Tell the person that only one of the files sent together was opened.
+    pub fn notice_one_document(&mut self, cx: &mut Context<Self>) {
+        self.message = Some(strings::OPENED_LAST_ONLY.into());
+        cx.notify();
+    }
+
+    fn open_incoming(&mut self, incoming: Incoming, window: &mut Window, cx: &mut Context<Self>) {
+        if self.prompting {
+            // One question at a time: the newest file waits for the answer.
+            self.incoming = Some(incoming);
+            self.message = Some(strings::OPEN_WAITS.into());
+            cx.notify();
+            return;
+        }
+        if self.panels > 0 {
+            // A panel's answer acts on the document that is open now.
+            self.message = Some(strings::OPEN_REFUSED.into());
+            cx.notify();
+            return;
+        }
+        let Incoming { path, several } = incoming;
+        self.edit(cx, EditorCore::commit_composition);
+        if self.may_close(After::Load(path.clone()), window, cx) {
+            self.load(&path, window, cx);
+        }
+        if several && self.message.is_none() {
+            self.notice_one_document(cx);
+        }
     }
 
     /// Replace the document with the one at `path`.

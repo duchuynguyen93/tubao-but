@@ -4,6 +4,7 @@ mod actions;
 pub mod editor;
 mod geometry;
 pub mod keys;
+mod open_urls;
 mod page_view;
 pub mod strings;
 
@@ -13,6 +14,7 @@ use gpui_kit::{App, AppContext as _, Bounds, Entity, Pixels, Task, TitlebarOptio
 use tubao_but_core::APP_NAME;
 
 pub use editor::Editor;
+pub use open_urls::file_url_path;
 
 /// What the window starts with.
 pub struct Config {
@@ -31,6 +33,8 @@ pub fn window_options(bounds: Option<Bounds<Pixels>>, cx: &mut App) -> WindowOpt
     let bounds = bounds.unwrap_or_else(|| Bounds::centered(None, size(px(1100.), px(820.)), cx));
     WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
+        // Ties the window to the Linux desktop entry, for its icon.
+        app_id: Some("tubao-but".into()),
         titlebar: Some(TitlebarOptions { title: Some(APP_NAME.into()), ..Default::default() }),
         ..Default::default()
     }

@@ -35,6 +35,10 @@ pub const FIT_WIDTH: &str = "Vừa chiều rộng";
 pub const MINUS: &str = "−";
 pub const PLUS: &str = "+";
 
+pub const OPEN_WAITS: &str = "Trả lời hộp thoại xong, tệp vừa gửi sẽ được mở";
+pub const OPEN_REFUSED: &str = "Đang chọn tệp trong hộp thoại; xong rồi hãy mở lại";
+pub const OPENED_LAST_ONLY: &str = "Chỉ mở một tài liệu: đã chọn tệp cuối";
+
 /// The name over the agent's caret.
 pub const AGENT_CARET: &str = "AI";
 

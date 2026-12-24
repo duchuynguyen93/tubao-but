@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Tứ Bảo Bút
+Comment=Word processor
+Comment[vi]=Soạn thảo văn bản
+Exec=tubao-but %f
+Icon=tubao-but
+Terminal=false
+Categories=Office;WordProcessor;
+MimeType=application/vnd.openxmlformats-officedocument.wordprocessingml.document;
+StartupWMClass=tubao-but

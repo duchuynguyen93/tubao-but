@@ -6,20 +6,23 @@
 
 #[cfg(target_os = "macos")]
 mod mac {
+    use std::cell::RefCell;
     use std::io::{BufRead as _, BufReader, Write as _};
     use std::path::{Path, PathBuf};
     use std::process::{Child, ChildStdin, Command, Stdio};
+    use std::rc::Rc;
     use std::sync::Arc;
     use std::sync::mpsc::{Receiver, channel};
     use std::time::{Duration, Instant};
 
     use gpui_kit::test::TestWindowExt as _;
     use gpui_kit::{
-        AnyWindowHandle, Axis, Bounds, Context, Entity, EntityInputHandler as _, Modifiers, MouseButton, MouseDownEvent, PinchEvent, Pixels, Point,
-        ScrollDelta, ScrollEvent, TouchPhase, VisualTestAppContext, Window, point, px, size,
+        AnyWindowHandle, App, AppContext as _, Axis, Bounds, Context, Entity, EntityInputHandler as _, EventEmitter, FocusHandle, Focusable,
+        IntoElement, Modifiers, MouseButton, MouseDownEvent, PinchEvent, Pixels, Point, PromptResponse, Render, ScrollDelta, ScrollEvent, TouchPhase,
+        VisualTestAppContext, Window, div, point, px, size,
     };
     use serde_json::{Value, json};
-    use tubao_but_app::{Config, Editor};
+    use tubao_but_app::{Config, Editor, strings};
 
     /// The profile folder (`target/debug`): the nearest ancestor of the test binary that holds the
     /// relay (where Cargo puts test binaries depends on its version).
@@ -282,6 +285,88 @@ mod mac {
         long_document(&mut scene);
         scroll_bars(&mut scene);
         zooming(&mut scene);
+        opened_by_the_system(&mut scene, dir.path());
+    }
+
+    /// Stands in for the save prompt, which would otherwise be an alert nobody answers.
+    struct TestPrompt {
+        focus: FocusHandle,
+    }
+
+    impl Render for TestPrompt {
+        fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+            div()
+        }
+    }
+
+    impl Focusable for TestPrompt {
+        fn focus_handle(&self, _: &App) -> FocusHandle {
+            self.focus.clone()
+        }
+    }
+
+    impl EventEmitter<PromptResponse> for TestPrompt {}
+
+    /// The prompts raised so far.
+    type Prompts = Rc<RefCell<Vec<Entity<TestPrompt>>>>;
+
+    /// Files the system sends to the running app: a changed document is asked about, never replaced
+    /// outright, and a second file never raises a second question.
+    fn opened_by_the_system(scene: &mut Scene, dir: &Path) {
+        let prompts = Prompts::default();
+        let raised = prompts.clone();
+        scene.cx.update(|cx| {
+            cx.set_prompt_builder(move |_, _, _, _, handle, window, cx| {
+                let view = cx.new(|cx| TestPrompt { focus: cx.focus_handle() });
+                raised.borrow_mut().push(view.clone());
+                handle.with_view(view, window, cx)
+            });
+        });
+        let answer = |scene: &mut Scene, choice: usize| {
+            let prompt = prompts.borrow().last().expect("a prompt").clone();
+            scene.cx.update(|cx| prompt.update(cx, |_, cx| cx.emit(PromptResponse(choice))));
+            scene.frame();
+        };
+        let copy_as = |name: &str| {
+            let path = dir.join(name);
+            std::fs::copy(fixture("01-cong-van.docx"), &path).expect("copy");
+            path
+        };
+        let (mine, second, third) = (copy_as("đang sửa.docx"), copy_as("gửi sau.docx"), copy_as("gửi sau nữa.docx"));
+        let open = |scene: &mut Scene, paths: &[&PathBuf]| {
+            let paths: Vec<PathBuf> = paths.iter().map(|p| (*p).clone()).collect();
+            scene.update(move |e, w, cx| e.open_files(paths, w, cx));
+            scene.frame();
+        };
+        let held = |scene: &mut Scene| scene.update(|e, _, _| (e.core.path(), e.core.dirty()));
+
+        // An unchanged document is replaced without a question; of several files, the last one opens.
+        open(scene, &[&second, &mine]);
+        assert_eq!(held(scene), (Some(mine.clone()), false));
+        assert_eq!(scene.update(|e, _, _| e.message().map(str::to_owned)).as_deref(), Some(strings::OPENED_LAST_ONLY));
+        assert!(prompts.borrow().is_empty());
+
+        // Half a word in the input method is a change too.
+        scene.update(|e, w, cx| e.replace_and_mark_text_in_range(None, "chữ đang ghép", None, w, cx));
+        open(scene, &[&second]);
+        assert_eq!(prompts.borrow().len(), 1, "asked");
+        assert_eq!(held(scene), (Some(mine.clone()), true), "and not replaced");
+        open(scene, &[&third]);
+        assert_eq!(prompts.borrow().len(), 1, "one question at a time");
+        assert_eq!(held(scene), (Some(mine.clone()), true));
+        // Cancel: the document stays, and the file sent meanwhile is asked about in turn.
+        answer(scene, 1);
+        assert_eq!(prompts.borrow().len(), 2);
+        assert_eq!(held(scene), (Some(mine.clone()), true));
+        answer(scene, 1);
+        assert_eq!(prompts.borrow().len(), 2, "nothing left waiting");
+        assert_eq!(held(scene), (Some(mine.clone()), true));
+
+        // Don't save: the file opens.
+        open(scene, &[&third]);
+        answer(scene, 2);
+        assert_eq!(held(scene), (Some(third), false));
+        scene.cx.update(|cx| cx.reset_prompt_builder());
     }
 
     /// On the 123 pages: drag the thumb, click the track, and neither is an edit.

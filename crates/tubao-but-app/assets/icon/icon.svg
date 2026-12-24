@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Tu Bao But: a writing brush over its own stroke. Flat shapes only, so it holds up at 16 px. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <rect x="100" y="100" width="824" height="824" rx="186" ry="186" fill="#22335c"/>
+  <path d="M 262 800 C 420 866 590 748 790 790" fill="none" stroke="#e5533f" stroke-width="56" stroke-linecap="round"/>
+  <g transform="rotate(45 512 512)">
+    <rect x="456" y="112" width="112" height="392" rx="56" ry="56" fill="#e8ab50"/>
+    <rect x="434" y="476" width="156" height="112" rx="20" ry="20" fill="#e5533f"/>
+    <path d="M 444 588 C 372 640 366 738 440 806 C 474 838 500 872 512 912 C 524 872 550 838 584 806 C 658 738 652 640 580 588 Z" fill="#f8f3e6"/>
+  </g>
+</svg>
